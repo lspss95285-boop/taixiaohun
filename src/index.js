@@ -1,6 +1,6 @@
 import { MENU } from './menu.js';
 import { readSlip } from './slip.js';
-import { BR, MAX, slots, slotOf, now, okDay, mins, addDay, DAYS, NEWYEAR } from './booking.js';
+import { outTimes, BR, MAX, slots, slotOf, now, okDay, mins, addDay, DAYS, NEWYEAR } from './booking.js';
 const J = (o, s = 200, h = {}) => new Response(JSON.stringify(o), { status: s, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', ...h } });
 const err = (m, s = 400) => J({ error: m }, s);
 const rnd = n => btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(n)))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=/g, '');
@@ -54,6 +54,11 @@ export class Store {
     if (!this.all("SELECT 1 x FROM kv WHERE k='noA34'")[0]) {
       const c = this.get('caps/b1'); if (c?.tb) this.sql.exec('UPDATE docs SET data=? WHERE path=?', JSON.stringify({ ...c, tb: String(c.tb).split(/\s+/).filter(x => !/^(A3|A4|A3\+A4)=/i.test(x)).join(' ') }), 'caps/b1');
       this.sql.exec("INSERT INTO kv(k,v) VALUES('noA34','1')");
+    }
+    // 外帶、外送改成每 20 分鐘一格，之後店員可以自己增減
+    if (!this.all("SELECT 1 x FROM kv WHERE k='t20'")[0]) {
+      for (const [k, list] of [['times', ['11:20','11:40','12:00','12:20','12:40','13:00','13:20','17:50','18:10','18:30','18:50','19:10','19:30','19:50','20:10','20:30']], ['deliv', ['11:30','11:50','12:10','12:30','12:50','13:10','13:30','18:00','18:20','18:40','19:00','19:20','19:40','20:00','20:20']]]) this.sql.exec('INSERT INTO docs(path,data,at) VALUES(?,?,?) ON CONFLICT(path) DO UPDATE SET data=excluded.data, at=excluded.at', 'take/' + k, JSON.stringify({ list }), Date.now());
+      this.sql.exec("INSERT INTO kv(k,v) VALUES('t20','1')");
     }
     this.P = {}; // 出單機最後一次來報到的時間和狀態
   }
@@ -208,6 +213,7 @@ export class Store {
       if (!eat) {
         const t0 = now(); if (d < t0.day || d > addDay(t0.day, DAYS)) return err('只能訂今天起 30 天內');
         if (d >= NEWYEAR[0] && d <= NEWYEAR[1]) return err('過年期間請用年菜預訂');
+        if (!outTimes(b, d, M, this.get(M === '外送' ? 'take/deliv' : 'take/times')?.list || [], Object.fromEntries(this.col('caps').map(x => [x.id, x]))).includes(t)) return err(`這個時間沒有${M}，請重新打開頁面選時間`, 409);
         if (mins(t) >= 1440 || d === t0.day && mins(t) < t0.min + 20) return err('這個時間太趕了，請選晚一點');
         for (const x of Array.isArray(B.items) ? B.items.slice(0, 60) : []) {
           const nm = String(x?.n || ''), qty = Math.floor(+x?.q) || 0; if (qty < 1) continue; if (qty > 99) return err('數量太多了，請用 LINE 跟店家說');
@@ -231,7 +237,7 @@ export class Store {
       this.ctx.waitUntil(this.tell(u.origin, `新${wl ? '候補' : eat ? '訂位' : M}：${name}${eat ? ` ${n} 位` : ''}`, when(O) + (wl ? '，目前客滿' : '，等您確認'), id));
       return J({ code });
     }
-    if (p === 'menu' && !post) return J({ items: this.col('menu').map(e => ({ cat: String(e.cat), name: String(e.name), price: +e.price || 0, hidden: !!e.hidden })), out: [0, 1].map(b => this.get('take/out' + b)?.list || []), off: (this.get('take/web')?.list || []).filter(x => /\|休$/.test(x)).map(x => x.slice(0, 12)) });
+    if (p === 'menu' && !post) return J({ items: this.col('menu').map(e => ({ cat: String(e.cat), name: String(e.name), price: +e.price || 0, hidden: !!e.hidden })), out: [0, 1].map(b => this.get('take/out' + b)?.list || []), ot: { 外帶: this.get('take/times')?.list || [], 外送: this.get('take/deliv')?.list || [] }, hx: (this.get('caps/hol')?.x || []).map(String), off: (this.get('take/web')?.list || []).filter(x => /\|休$/.test(x)).map(x => x.slice(0, 12)) });
     if (p === 'my') {
       const c = post ? B.c : u.searchParams.get('c'), r = /^[\w-]{10,40}$/.test(c || '') && this.all('SELECT id FROM codes WHERE c=?', c)[0], o = r && this.get('orders/' + r.id);
       if (!r) return err('找不到這筆訂位', 404);

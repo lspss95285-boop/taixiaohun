@@ -27,6 +27,9 @@ function tables(b, caps) {
   opts.sort((a, b) => a.c - b.c || a.t.length - b.t.length);
   return { opts, dur: num(c.dur) || 90 };
 }
+// 外帶、外送的時間：店員設的清單；新竹假日中午 11:30 開門、14:00 最後點餐
+const HNOON = { 外帶: ['11:50','12:10','12:30','12:50','13:10','13:30','13:50'], 外送: ['12:00','12:20','12:40','13:00','13:20','13:40','14:00'] };
+export const outTimes = (b, d, mode, list, caps) => b === 1 && isHoliday(d, caps) ? [...HNOON[mode], ...list.filter(t => t >= '16:00')] : list;
 export function isHoliday(d, caps) {
   const h = caps.hol || {}, w = Array.isArray(h.w) ? h.w.map(Number) : [0, 6], x = Array.isArray(h.x) ? h.x : [];
   return HOL.includes(d) || x.includes(d) || w.includes(new Date(Date.parse(d)).getUTCDay());

@@ -8,6 +8,8 @@ const one = (s, n) => String(s ?? '').replace(/[\u0000-\u001f\u007f]+/g, ' ').re
 const b64 = b => btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=/g, '');
 // 只送給正牌的推播服務
 const PUSH = h => /(^|\.)push\.apple\.com$|^fcm\.googleapis\.com$|(^|\.)push\.services\.mozilla\.com$|(^|\.)notify\.windows\.com$/.test(h);
+// 登入保留一年，每次打開或收到通知都重新算
+const KEEP = 365 * 86400, ck = c => ({ 'set-cookie': `sid=${c}; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=${KEEP}` });
 const PATH = /^[a-z]{2,8}\/[A-Za-z0-9_\-]{1,200}$/;
 
 export default {
@@ -54,6 +56,7 @@ export class Store {
     return JSON.parse(r.v);
   }
   async notify(site, only) {
+    await this.pwc();
     const S = only ? [{ ep: only }] : this.all('SELECT ep FROM subs'); if (!S.length) return 0;
     const v = await this.vapid(), key = await crypto.subtle.importKey('jwk', v.jwk, { name: 'ECDSA', namedCurve: 'P-256' }, false, ['sign']), T = new TextEncoder(); let ok = 0;
     await Promise.all(S.map(async ({ ep }) => {
@@ -67,7 +70,17 @@ export class Store {
     return ok;
   }
   sid(q) { return /(?:^|;\s*)sid=([\w-]+)/.exec(q.headers.get('cookie') || '')?.[1]; }
+  // 店員密碼換過，舊手機全部登出、通知也停
+  async pwc() {
+    const pw = one(this.env.STAFF_PASSWORD, 200); if (!pw) return;
+    const h = await sha('pw:' + pw), r = this.all("SELECT v FROM kv WHERE k='pw'")[0]; if (r && r.v === h) return;
+    if (r) { this.sql.exec('DELETE FROM sess'); this.sql.exec('DELETE FROM subs'); for (const w of this.ctx.getWebSockets()) w.close(4001, 'logout'); }
+    this.sql.exec("INSERT INTO kv(k,v) VALUES('pw',?) ON CONFLICT(k) DO UPDATE SET v=excluded.v", h);
+  }
+  // 有在用就一直延長
+  async keep(q) { const c = this.sid(q); this.sql.exec('UPDATE sess SET exp=? WHERE id=?', Date.now() + KEEP * 1000, await sha(c)); return ck(c); }
   async staff(q) {
+    await this.pwc();
     const c = /(?:^|;\s*)sid=([\w-]+)/.exec(q.headers.get('cookie') || '')?.[1]; if (!c) return false;
     return !!this.all('SELECT 1 x FROM sess WHERE id=? AND exp>?', await sha(c), Date.now())[0];
   }
@@ -145,12 +158,12 @@ export class Store {
       const pw = one(this.env.STAFF_PASSWORD, 200); if (!pw) return err('網站還沒設定店員密碼，請到 Cloudflare 新增 STAFF_PASSWORD', 503); if (pw.length < 8) return err('店員密碼太短，請到 Cloudflare 改成 8 個字以上', 503);
       if (!this.limit('login:' + ip, 8, 900)) return err('試太多次了，請 15 分鐘後再試', 429);
       if (await sha('a' + one(B.pw, 200)) !== await sha('a' + pw)) return err('密碼不對', 401);
-      const c = rnd(24); this.sql.exec('DELETE FROM sess WHERE exp<?', Date.now());
-      this.sql.exec('INSERT INTO sess(id,exp) VALUES(?,?)', await sha(c), Date.now() + 90 * 864e5); this.sql.exec('DELETE FROM hits WHERE k=?', 'login:' + ip);
-      return J({ ok: 1 }, 200, { 'set-cookie': `sid=${c}; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=${90 * 86400}` });
+      await this.pwc(); const c = rnd(24); this.sql.exec('DELETE FROM sess WHERE exp<?', Date.now());
+      this.sql.exec('INSERT INTO sess(id,exp) VALUES(?,?)', await sha(c), Date.now() + KEEP * 1000); this.sql.exec('DELETE FROM hits WHERE k=?', 'login:' + ip);
+      return J({ ok: 1 }, 200, ck(c));
     }
     if (!await this.staff(q)) return err('請先登入', 401);
-    if (p === 'me') return J({ ok: 1 });
+    if (p === 'me') return J({ ok: 1 }, 200, await this.keep(q));
     if (p === 'push') {
       if (!post) return J({ key: (await this.vapid()).pub });
       let h; try { const e = new URL(B.ep); h = e.protocol === 'https:' && PUSH(e.hostname) && B.ep.length < 1500; } catch {}
@@ -160,7 +173,7 @@ export class Store {
     }
     if (p === 'pending') {
       const L = this.col('orders').filter(o => o.pend && !o.cancel && o.date >= now().day).sort((a, b) => b.created - a.created), o = L[0];
-      return J({ n: L.length, last: o ? { id: o.id, name: o.name, branch: o.branch, mode: o.mode, date: o.date, time: o.time, size: (o.adult || 0) + (o.kid || 0), created: o.created } : null });
+      return J({ n: L.length, last: o ? { id: o.id, name: o.name, branch: o.branch, mode: o.mode, date: o.date, time: o.time, size: (o.adult || 0) + (o.kid || 0), created: o.created } : null }, 200, await this.keep(q));
     }
     if (p === 'logout' && post) {
       if (B.all) this.sql.exec('DELETE FROM subs'); else this.sql.exec('DELETE FROM subs WHERE sid=?', await sha(this.sid(q)));

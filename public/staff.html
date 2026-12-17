@@ -58,7 +58,7 @@ const PN=async()=>{const E=$('ntf');if(!E)return;const ios=/iPhone|iPad/.test(na
  if(!sup)return show('');
  if(Notification.permission==='denied')return show('<b>通知被關掉了</b><br>請到手機的設定 → 通知 → 泰銷魂店員，打開允許通知。');
  show(btn('開啟新訂單通知'));E.firstChild.onclick=async e=>{const b=e.target;b.disabled=true;try{if(await Notification.requestPermission()!=='granted')return PN();const{key}=await(await fetch('/api/push')).json(),r=await navigator.serviceWorker.ready,s=await r.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:Uint8Array.from(atob(key.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0))}),j=await post('push',{ep:s.endpoint});show(j.sent?'<b>通知開好了</b>，應該會馬上收到一則測試通知。':'<b>通知開好了</b>，但測試沒有送成功，請用一筆測試訂位確認。');setTimeout(()=>show(''),8000)}catch{b.disabled=false;b.textContent='沒有開成功，再按一次'}}};
-first.then(PN);first.then(()=>{if(location.hash==='#orders')$('tabL')?.click()});
+first.then(PN);first.then(()=>fetch('/api/me')).catch(()=>{});first.then(()=>{if(location.hash==='#orders')$('tabL')?.click()});
 window.SITE={logout:()=>post('logout',{}).then(()=>location.reload())};
 conn();
 }</script>

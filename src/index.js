@@ -15,6 +15,10 @@ const when = o => `${o.branch.slice(0, 2)}店 ${+o.date.slice(5, 7)}/${+o.date.s
 const n0 = () => Date.now();
 const SLIP12 = [["B",1,2809],["B",2,3705],["B",5,1760],["B",6,5059],["B",8,1520],["B",9,1130],["B",10,1480],["B",11,1400],["B",12,3011],["B",13,4769],["B",15,1170],["B",16,3693],["C",5,322],["C",11,181],["C",12,283],["C",13,115],["F",8,4850],["F",15,3200],["H",9,3810],["H",17,5395],["I",7,2586],["I",7,340],["I",9,660],["I",14,2652],["K",4,5880],["J",9,1480],["K",9,4420],["J",16,1470],["K",16,4410]];
 const CLOSE12 = [[1,36501,11536,16623],[2,24306,6454,3549],[3,34784,20614,0],[4,69669,21252,3795],[5,90807,36092,53930],[6,112847,52563,1797],[7,23978,10234,2960],[8,18211,1509,2125],[9,18178,300,0],[10,18266,11921,3210],[11,58423,17575,10845],[12,101069,31778,5851],[13,82242,44226,0],[14,21768,4625,6360],[15,40179,14472,5165],[16,19573,6284,0],[17,24814,4336,5490]];
+// 帳本用專屬連結打開，這裡只放連結鑰匙的雜湊
+const BOOK = '1b02f63b2a0dd6f714f712d5cfc78ff4ddfbd5836548fe47ea040877bfd16dbd';
+// 帳本的資料：只給帳本登入的人，店員頁拿不到也改不了
+const LEDGER = p => /^(close|slip)\//.test(p), BKEEP = 180 * 86400, bck = (c, a = BKEEP) => ({ 'set-cookie': `bid=${c}; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=${a}` });
 const PATH = /^[a-z]{2,8}\/[A-Za-z0-9_\-]{1,200}$/;
 
 export default {
@@ -30,6 +34,7 @@ export class Store {
     this.ctx = ctx; this.env = env; this.sql = ctx.storage.sql;
     this.sql.exec('CREATE TABLE IF NOT EXISTS docs(path TEXT PRIMARY KEY, data TEXT NOT NULL, at INTEGER NOT NULL)');
     this.sql.exec('CREATE TABLE IF NOT EXISTS sess(id TEXT PRIMARY KEY, exp INTEGER NOT NULL)');
+    this.sql.exec('CREATE TABLE IF NOT EXISTS bsess(id TEXT PRIMARY KEY, exp INTEGER NOT NULL)');
     this.sql.exec('CREATE TABLE IF NOT EXISTS hits(k TEXT NOT NULL, at INTEGER NOT NULL)');
     this.sql.exec('CREATE TABLE IF NOT EXISTS codes(c TEXT PRIMARY KEY, id TEXT NOT NULL)');
     this.sql.exec('CREATE TABLE IF NOT EXISTS subs(ep TEXT PRIMARY KEY, sid TEXT NOT NULL)');
@@ -54,7 +59,7 @@ export class Store {
     if (d) this.sql.exec('INSERT INTO docs(path,data,at) VALUES(?,?,?) ON CONFLICT(path) DO UPDATE SET data=excluded.data, at=excluded.at', p, JSON.stringify(d), Date.now());
     else this.sql.exec('DELETE FROM docs WHERE path=?', p);
     const m = JSON.stringify({ path: p, data: d || null });
-    for (const w of this.ctx.getWebSockets()) try { w.send(m); } catch {}
+    for (const w of p.startsWith('prn/') ? this.ctx.getWebSockets() : this.ctx.getWebSockets(LEDGER(p) ? 'book' : 'staff')) try { w.send(m); } catch {}
   }
   // 同一個來源在一段時間內最多幾次
   limit(k, n, sec) {
@@ -134,7 +139,7 @@ export class Store {
   async pwc() {
     const pw = one(this.env.STAFF_PASSWORD, 200); if (!pw) return;
     const h = await sha('pw:' + pw), r = this.all("SELECT v FROM kv WHERE k='pw'")[0]; if (r && r.v === h) return;
-    if (r) { this.sql.exec('DELETE FROM sess'); this.sql.exec('DELETE FROM subs'); for (const w of this.ctx.getWebSockets()) w.close(4001, 'logout'); }
+    if (r) { this.sql.exec('DELETE FROM sess'); this.sql.exec('DELETE FROM subs'); for (const w of this.ctx.getWebSockets('staff')) w.close(4001, 'logout'); }
     this.sql.exec("INSERT INTO kv(k,v) VALUES('pw',?) ON CONFLICT(k) DO UPDATE SET v=excluded.v", h);
   }
   // 有在用就一直延長
@@ -156,6 +161,17 @@ export class Store {
     for (const n of this.get('take/out' + b)?.list || []) m.delete(n);
     for (const n of [...m.keys()]) if (/啤酒/.test(n)) m.delete(n);
     return m;
+  }
+  addJobs(B) {
+    const L = Array.isArray(B.jobs) ? B.jobs.slice(0, 6) : []; if (!L.length || L.some(x => !/^[01][kc]$/.test(x.p) || !/^iVBOR[A-Za-z0-9+/]+=*$/.test(x.png || ''))) return err('單子有問題，請再按一次');
+    if (this.all('SELECT COUNT(*) n FROM prn')[0].n > 200) { this.sql.exec('DELETE FROM prn WHERE at<?', n0() - 864e5); if (this.all('SELECT COUNT(*) n FROM prn')[0].n > 200) return err('還沒印的單太多了，請先檢查出單機', 409); }
+    if (B.order) { // 兩支手機同時按，只出一次
+      const o = this.get('orders/' + B.order); if (!o) return err('這筆訂單已經不在了', 404);
+      if (JSON.stringify(o.pr || {}) !== JSON.stringify(B.from || {})) return err('剛剛已經有人出過單了，請再看一次', 409);
+      this.put('orders/' + B.order, { ...o, pr: B.to || {}, prAt: n0() });
+    }
+    const t = n0(); L.forEach((x, i) => this.sql.exec("INSERT INTO prn(id,p,at,t,png,n,err) VALUES(?,?,?,?,?,0,'')", t.toString(36) + i + rnd(4).replace(/[-_]/g, 'x'), x.p, t, one(x.t, 60), x.png));
+    return J({ ok: 1 });
   }
   async fetch(q) { try { return await this.route(q); } catch (e) { console.error(e); return err('系統忙碌中，請再試一次', 500); } }
   async route(q) {
@@ -252,6 +268,9 @@ export class Store {
       return J({ code });
     }
 
+    // ---- 帳本（結帳、月結單）：只有專屬連結打得開，店員登入也看不到 ----
+    if (u.searchParams.get('book') === '1') return this.ledger(q, u, p, post, B, ip);
+
     // ---- 店員 ----
     if (p === 'login' && post) {
       const pw = one(this.env.STAFF_PASSWORD, 200); if (!pw) return err('網站還沒設定店員密碼，請到 Cloudflare 新增 STAFF_PASSWORD', 503); if (pw.length < 8) return err('店員密碼太短，請到 Cloudflare 改成 8 個字以上', 503);
@@ -282,23 +301,47 @@ export class Store {
       }
       if (B.del) { this.sql.exec('DELETE FROM prn WHERE id=?', String(B.del)); return J({ ok: 1 }); }
       if (B.again) { this.sql.exec("UPDATE prn SET err='', n=n+1, at=? WHERE id=?", n0(), String(B.again)); return J({ ok: 1 }); }
-      const L = Array.isArray(B.jobs) ? B.jobs.slice(0, 6) : []; if (!L.length || L.some(x => !/^[01][kc]$/.test(x.p) || !/^iVBOR[A-Za-z0-9+/]+=*$/.test(x.png || ''))) return err('單子有問題，請再按一次');
-      if (this.all('SELECT COUNT(*) n FROM prn')[0].n > 200) { this.sql.exec('DELETE FROM prn WHERE at<?', n0() - 864e5); if (this.all('SELECT COUNT(*) n FROM prn')[0].n > 200) return err('還沒印的單太多了，請先檢查出單機', 409); }
-      if (B.order) { // 兩支手機同時按，只出一次
-        const o = this.get('orders/' + B.order); if (!o) return err('這筆訂單已經不在了', 404);
-        if (JSON.stringify(o.pr || {}) !== JSON.stringify(B.from || {})) return err('剛剛已經有人出過單了，請再看一次', 409);
-        this.put('orders/' + B.order, { ...o, pr: B.to || {}, prAt: n0() });
-      }
-      const t = n0(); L.forEach((x, i) => this.sql.exec("INSERT INTO prn(id,p,at,t,png,n,err) VALUES(?,?,?,?,?,0,'')", t.toString(36) + i + rnd(4).replace(/[-_]/g, 'x'), x.p, t, one(x.t, 60), x.png));
-      return J({ ok: 1 });
+      return this.addJobs(B);
     }
     if (p === 'logout' && post) {
       if (B.all) this.sql.exec('DELETE FROM subs'); else this.sql.exec('DELETE FROM subs WHERE sid=?', await sha(this.sid(q)));
-      this.sql.exec('DELETE FROM sess' + (B.all ? '' : ' WHERE id=?'), ...(B.all ? [] : [await sha(/sid=([\w-]+)/.exec(q.headers.get('cookie'))[1])])); for (const w of this.ctx.getWebSockets()) if (B.all) w.close(4001, 'logout'); return J({ ok: 1 }, 200, { 'set-cookie': 'sid=; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=0' }); }
+      this.sql.exec('DELETE FROM sess' + (B.all ? '' : ' WHERE id=?'), ...(B.all ? [] : [await sha(/sid=([\w-]+)/.exec(q.headers.get('cookie'))[1])])); for (const w of this.ctx.getWebSockets('staff')) if (B.all) w.close(4001, 'logout'); return J({ ok: 1 }, 200, { 'set-cookie': 'sid=; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=0' }); }
     if (p === 'ws') {
       if (q.headers.get('upgrade') !== 'websocket') return err('需要 websocket', 426);
-      const { 0: a, 1: s } = new WebSocketPair(); this.ctx.acceptWebSocket(s);
-      s.send(JSON.stringify({ all: Object.fromEntries(this.all('SELECT path,data FROM docs').map(r => [r.path, JSON.parse(r.data)])) }));
+      const { 0: a, 1: s } = new WebSocketPair(); this.ctx.acceptWebSocket(s, ['staff']);
+      s.send(JSON.stringify({ all: Object.fromEntries(this.all('SELECT path,data FROM docs').filter(r => !LEDGER(r.path)).map(r => [r.path, JSON.parse(r.data)])) }));
+      return new Response(null, { status: 101, webSocket: a });
+    }
+    if (p === 'write' && post) {
+      if (!PATH.test(B.path || '') || LEDGER(B.path)) return err('路徑不對');
+      const ok = B.data && typeof B.data === 'object' && !Array.isArray(B.data), od = B.path.startsWith('orders/'), was = od && this.get(B.path);
+      if (B.op === 'delete') this.put(B.path, null);
+      else if (B.op === 'set' && ok) this.put(B.path, was?.pr ? { ...B.data, pr: was.pr, prAt: was.prAt } : B.data); // 出過的單不會因為修改而忘記
+      else if (B.op === 'update' && ok) { const o = this.get(B.path); if (!o) return err('這筆資料已經不在了', 404); this.put(B.path, { ...o, ...B.data }); }
+      else return err('格式不對');
+      if (was) this.vacate(u.origin, was, this.get(B.path));
+      return J({ ok: 1 });
+    }
+    return err('沒有這個功能', 404);
+  }
+  async ledger(q, u, p, post, B, ip) {
+    // 換過連結，舊連結開過的手機就不能再看
+    if (this.all("SELECT v FROM kv WHERE k='bk'")[0]?.v !== BOOK) { this.sql.exec('DELETE FROM bsess'); for (const w of this.ctx.getWebSockets('book')) w.close(4001, 'logout'); this.sql.exec("INSERT INTO kv(k,v) VALUES('bk',?) ON CONFLICT(k) DO UPDATE SET v=excluded.v", BOOK); }
+    if (p === 'login' && post) {
+      if (!this.limit('blogin:' + ip, 20, 900)) return err('試太多次了，請 15 分鐘後再試', 429);
+      if (await sha('book:' + one(B.k, 60)) !== BOOK) return err('這條連結不能用', 401);
+      this.sql.exec('DELETE FROM hits WHERE k=?', 'blogin:' + ip);
+      const c = rnd(24); this.sql.exec('DELETE FROM bsess WHERE exp<?', Date.now()); this.sql.exec('INSERT INTO bsess(id,exp) VALUES(?,?)', await sha(c), Date.now() + BKEEP * 1000);
+      return J({ ok: 1 }, 200, bck(c));
+    }
+    const c = /(?:^|;\s*)bid=([\w-]+)/.exec(q.headers.get('cookie') || '')?.[1], id = c && await sha(c);
+    if (!id || !this.all('SELECT 1 x FROM bsess WHERE id=? AND exp>?', id, Date.now())[0]) return err('請用專屬連結打開', 401);
+    if (p === 'me') { this.sql.exec('UPDATE bsess SET exp=? WHERE id=?', Date.now() + BKEEP * 1000, id); return J({ ok: 1 }, 200, bck(c)); }
+    if (p === 'print' && post) return this.addJobs({ jobs: B.jobs });
+    if (p === 'ws') {
+      if (q.headers.get('upgrade') !== 'websocket') return err('需要 websocket', 426);
+      const { 0: a, 1: s } = new WebSocketPair(); this.ctx.acceptWebSocket(s, ['book']);
+      s.send(JSON.stringify({ all: Object.fromEntries(this.all('SELECT path,data FROM docs').filter(r => LEDGER(r.path) || r.path === 'prn/on').map(r => [r.path, JSON.parse(r.data)])) }));
       return new Response(null, { status: 101, webSocket: a });
     }
     if (p === 'read' && post) {
@@ -307,13 +350,8 @@ export class Store {
       const x = await readSlip(this.env, m[1], m[2]); return x.e ? err(x.e, x.s || 502) : J(x);
     }
     if (p === 'write' && post) {
-      if (!PATH.test(B.path || '')) return err('路徑不對');
-      const ok = B.data && typeof B.data === 'object' && !Array.isArray(B.data), od = B.path.startsWith('orders/'), was = od && this.get(B.path);
-      if (B.op === 'delete') this.put(B.path, null);
-      else if (B.op === 'set' && ok) this.put(B.path, was?.pr ? { ...B.data, pr: was.pr, prAt: was.prAt } : B.data); // 出過的單不會因為修改而忘記
-      else if (B.op === 'update' && ok) { const o = this.get(B.path); if (!o) return err('這筆資料已經不在了', 404); this.put(B.path, { ...o, ...B.data }); }
-      else return err('格式不對');
-      if (was) this.vacate(u.origin, was, this.get(B.path));
+      if (!PATH.test(B.path || '') || !LEDGER(B.path)) return err('路徑不對');
+      if (B.op === 'delete') this.put(B.path, null); else if (B.op === 'set' && B.data && typeof B.data === 'object' && !Array.isArray(B.data)) this.put(B.path, B.data); else return err('格式不對');
       return J({ ok: 1 });
     }
     return err('沒有這個功能', 404);

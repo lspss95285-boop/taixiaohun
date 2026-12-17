@@ -56,7 +56,7 @@ export function slots({ b, d, n, orders, caps, web = [], dine, ms }) {
   if (!okDay(d) || d < t0.day || d > addDay(t0.day, DAYS)) return { why: 'day', times: [] };
   if (web.includes(`${b}|${d}|休`)) return { why: 'off', times: [] };
   if (n > MAX) return { why: 'big', times: [] };
-  const hol = isHoliday(d, caps), list = hol ? HOLIDAY[b] : dine?.length ? dine : WEEKDAY, c = hol ? caps['b' + b] || {} : {};
+  const hol = isHoliday(d, caps), list = hol ? HOLIDAY[b] : dine?.length ? dine : WEEKDAY, c = {};
   const O = orders.filter(o => o.time), was = fits(O, null, T).bad;
   return {
     hol, times: list.filter(t => d > t0.day || mins(t) >= t0.min + LEAD).map(t => {

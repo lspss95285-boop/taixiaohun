@@ -1,12 +1,12 @@
 // 訂位規則：哪幾個時間還有位子。桌位算法跟店員頁一樣，只多一條：桌子要坐得下
 export const BR = ['竹北嘉政店', '新竹三民店'];
-export const MAX = 8;        // 超過就請客人用 LINE 問
+export const MAX = 30;       // 超過就請客人用 LINE 問
 export const LEAD = 60;      // 最晚幾分鐘前訂
 export const DAYS = 30;      // 最多訂到幾天後
 const WEEKDAY = ['11:00', '11:30', '12:00', '12:30', '13:00', '13:30', '17:30', '18:00', '18:30', '19:00', '19:30', '20:00'];
 const HOLIDAY = [['11:00', '12:30', '12:40', '13:00', '17:30', '19:00', '19:30'], ['11:30', '12:00', '13:00', '17:30', '19:00', '19:30']];
 const HOL = ['2027-01-01'];
-const NEWYEAR = ['2027-02-05', '2027-02-10']; // 過年用年菜預訂，這裡不收
+export const NEWYEAR = ['2027-02-05', '2027-02-10']; // 過年用年菜預訂，這裡不收
 const DEF = ['A1=4 A2=4 A3=4 Y1=4 Y2=4 Y3=4 C1=8 C2=5 C3=8 O1=4 O2=4 O3=4 O4=5 O5=2 A1+Y1=9 Y2+C2=10 A3+Y3=9',
   'O1=4 O2=4 O3=4 O4=2 O5=2 A1=2 A2=2 A3=2 A4=2 B1=2 B3=4 B5=4 B7=4 C1=6 C2=6 V1=8 A1+A2=4 A3+A4=4'];
 const num = v => +String(v ?? '').replace(/[^\d]/g, '') || 0;
@@ -31,14 +31,20 @@ export function isHoliday(d, caps) {
   const h = caps.hol || {}, w = Array.isArray(h.w) ? h.w.map(Number) : [0, 6], x = Array.isArray(h.x) ? h.x : [];
   return HOL.includes(d) || x.includes(d) || w.includes(new Date(Date.parse(d)).getUTCDay());
 }
-// 排得下嗎：已排桌的先占住，還沒排桌的由大到小放進最小的合適桌子
+// 排得下嗎：已排桌的先占住，還沒排桌的由大到小放進最小的合適桌子；一桌（或併桌）坐不下的大組，由大到小分幾桌坐
 function fits(list, me, { opts, dur }) {
   const L = [], stay = o => { const l = o.left && o.time && mins(o.left) > mins(o.time) ? mins(o.left) - mins(o.time) : 0; return l || num(o.stay) || dur; };
   const used = (m, d) => new Set(L.filter(e => m < e.m + e.d && e.m < m + d).flatMap(e => e.u)), un = [];
   for (const x of list) { const t = toks(x.table).map(base); if (t.length) L.push({ m: mins(x.time), d: stay(x), u: t }); else un.push(x); }
+  const top = opts.at(-1).c, split = (n, u) => {
+    if (n <= top) return null;
+    const t = []; let left = n;
+    for (const p of opts.filter(p => p.t.length === 1 && !u.has(p.t[0])).sort((a, b) => b.c - a.c)) { if (left <= 0) break; t.push(p.t[0]); left -= p.c; }
+    return left > 0 ? null : { t };
+  };
   let bad = 0, mine = !me;
   for (const x of [...un, ...(me ? [me] : [])].sort((a, b) => size(b) - size(a) || (a === me) - (b === me))) {
-    const m = mins(x.time), d = stay(x), u = used(m, d), p = opts.filter(p => !p.t.some(t => u.has(t))).find(p => p.c >= size(x));
+    const m = mins(x.time), d = stay(x), u = used(m, d), p = opts.filter(p => !p.t.some(t => u.has(t))).find(p => p.c >= size(x)) || split(size(x), u);
     if (p) { L.push({ m, d, u: p.t }); if (x === me) mine = true; } else bad++;
   }
   return { mine, bad };

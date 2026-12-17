@@ -18,7 +18,7 @@ input,textarea,select{width:100%;min-height:48px;padding:10px 12px;border:1.5px 
 h1,h2,h3,p{margin:0}
 .in{max-width:760px;margin:auto;padding-inline:16px}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
-</style></head><body>
+</style><link rel="manifest" href="/manifest.webmanifest"><link rel="apple-touch-icon" href="/icon-192.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="泰銷魂店員"></head><body>
 <style>
 header{background:#34628f;color:#ffffff;padding:20px 0 0}
 header p{font-size:15px;color:#d5e3f2}h1{font-size:32px;line-height:1.15;font-weight:900}
@@ -38,7 +38,7 @@ const fire=p=>{for(const s of subs)if(!p||(s.doc?s.doc===p:p.startsWith(s.col+'/
 const put=(p,v)=>{const a=JSON.stringify(D.get(p)??null),b=JSON.stringify(v??null);if(a===b)return;v?D.set(p,frz(v)):D.delete(p);fire(p);bell()};
 const beep=()=>{try{ac??=new AudioContext;[0,.22].forEach((t,i)=>{const o=ac.createOscillator(),g=ac.createGain();o.frequency.value=i?1175:880;g.gain.setValueAtTime(.25,ac.currentTime+t);g.gain.exponentialRampToValueAtTime(.001,ac.currentTime+t+.2);o.connect(g).connect(ac.destination);o.start(ac.currentTime+t);o.stop(ac.currentTime+t+.2)})}catch{}};
 addEventListener('pointerdown',()=>{try{ac??=new AudioContext;ac.resume()}catch{}},{once:true});
-const T0=document.title,bell=()=>{const P=[...D].filter(([k,v])=>k.startsWith('orders/')&&v.pend&&!v.cancel).map(([k])=>k),n=P.length;if(seen&&P.some(k=>!seen.has(k)))beep();seen=new Set([...(seen||[]),...P]);document.title=(n?`（${n}）`:'')+T0};
+const T0=document.title,bell=()=>{const P=[...D].filter(([k,v])=>k.startsWith('orders/')&&v.pend&&!v.cancel).map(([k])=>k),n=P.length;if(seen&&P.some(k=>!seen.has(k)))beep();seen=new Set([...(seen||[]),...P]);document.title=(n?`（${n}）`:'')+T0;try{n?navigator.setAppBadge?.(n):navigator.clearAppBadge?.()}catch{}};
 const login=()=>{$('lg').hidden=false;$('off').hidden=true;try{ws?.close()}catch{}};
 const conn=()=>{if(ws&&ws.readyState<2)return;const w=ws=new WebSocket(location.origin.replace(/^http/,'ws')+'/api/ws');let pg;
  w.onmessage=e=>{if(e.data==='pong'){w.live=Date.now();return}const m=JSON.parse(e.data);if(m.all){ok=true;tries=0;$('off').hidden=true;D.clear();for(const[k,v]of Object.entries(m.all))D.set(k,frz(v));ready();fire();bell()}else put(m.path,m.data)};
@@ -49,7 +49,17 @@ $('lg').firstChild.onsubmit=async e=>{e.preventDefault();$('lgm').textContent=''
 const sub=s=>{subs.add(s);if(ok)queueMicrotask(()=>s.f(snap(s)));return()=>subs.delete(s)},wr=async(op,path,data)=>{const v=data&&JSON.parse(JSON.stringify(data));await post('write',{op,path,data:v});put(path,op==='delete'?null:op==='update'?{...D.get(path),...v}:v)};
 const db={doc:p=>({onSnapshot:f=>sub({doc:p,f}),set:v=>wr('set',p,v),update:v=>wr('update',p,v),delete:()=>wr('delete',p)}),collection:c=>({onSnapshot:f=>sub({col:c,f})})};
 const dl={save:async({filename,data})=>{const u=URL.createObjectURL(new Blob([data])),a=Object.assign(document.createElement('a'),{href:u,download:filename});document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),60000);return{status:'saved'}}};
-window.claude={use:async n=>n==='db'?(await first,db):n==='downloads'?dl:null};window.SITE={logout:()=>post('logout',{}).then(()=>location.reload())};
+window.claude={use:async n=>n==='db'?(await first,db):n==='downloads'?dl:null};// 手機通知
+const PN=async()=>{const E=$('ntf');if(!E)return;const ios=/iPhone|iPad/.test(navigator.userAgent),app=matchMedia('(display-mode: standalone)').matches||navigator.standalone,sup='serviceWorker'in navigator&&'PushManager'in window&&'Notification'in window,btn=t=>`<button class="go" style="width:100%">${t}</button>`;let reg=null,sub=null;
+ try{if('serviceWorker'in navigator){reg=await navigator.serviceWorker.register('/sw.js');navigator.serviceWorker.onmessage=e=>{if(e.data==='orders')$('tabL')?.click()};sub=await reg.pushManager?.getSubscription()}}catch{}
+ const show=h=>{E.innerHTML=h;E.hidden=!h};
+ if(sub&&Notification.permission==='granted'){post('push',{ep:sub.endpoint,keep:1}).catch(()=>{});return show('')}
+ if(ios&&!app)return show('<b>想要新訂單跳通知？</b><br>用 Safari 打開這一頁，按下方的分享 → 加入主畫面，再從主畫面打開，就會出現開啟按鈕。');
+ if(!sup)return show('');
+ if(Notification.permission==='denied')return show('<b>通知被關掉了</b><br>請到手機的設定 → 通知 → 泰銷魂店員，打開允許通知。');
+ show(btn('開啟新訂單通知'));E.firstChild.onclick=async e=>{const b=e.target;b.disabled=true;try{if(await Notification.requestPermission()!=='granted')return PN();const{key}=await(await fetch('/api/push')).json(),r=await navigator.serviceWorker.ready,s=await r.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:Uint8Array.from(atob(key.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0))}),j=await post('push',{ep:s.endpoint});show(j.sent?'<b>通知開好了</b>，應該會馬上收到一則測試通知。':'<b>通知開好了</b>，但測試沒有送成功，請用一筆測試訂位確認。');setTimeout(()=>show(''),8000)}catch{b.disabled=false;b.textContent='沒有開成功，再按一次'}}};
+first.then(PN);first.then(()=>{if(location.hash==='#orders')$('tabL')?.click()});
+window.SITE={logout:()=>post('logout',{}).then(()=>location.reload())};
 conn();
 }</script>
 <header><div class="in"><p>泰銷魂・日常</p><h1>訂位＆訂餐登記表</h1>
@@ -150,7 +160,7 @@ footer .in{display:flex;justify-content:space-between;align-items:center;gap:12p
 #toast{position:fixed;left:16px;right:16px;bottom:92px;max-width:480px;margin:auto;background:#2c405e;color:#ffffff;border-radius:10px;padding:12px 16px;text-align:center;z-index:3}
 </style>
 <section id="list" class="in" hidden>
-<div class="seg two" id="fp" hidden style="margin:0 0 12px"><button data-s="p"></button><button data-s="c"></button></div><div class="tools"><div><input id="q" type="search" placeholder="搜尋姓名、電話或桌號" aria-label="搜尋姓名、電話或桌號"></div><div id="fx"><div class="g"><select id="fb" aria-label="分店篩選"></select><select id="fd" aria-label="日期篩選"></select></div><div class="g"><div class="seg two" id="fm"><button data-s="內用" aria-pressed="false">內用</button><button data-s="外帶" aria-pressed="false">外帶</button></div><div class="seg two" id="fs"><button data-s="中午" aria-pressed="false">中午</button><button data-s="晚上" aria-pressed="false">晚上</button></div></div></div></div>
+<div id="ntf" hidden style="background:var(--strip);border-radius:12px;padding:12px 14px;margin:0 0 12px"></div><div class="seg two" id="fp" hidden style="margin:0 0 12px"><button data-s="p"></button><button data-s="c"></button></div><div class="tools"><div><input id="q" type="search" placeholder="搜尋姓名、電話或桌號" aria-label="搜尋姓名、電話或桌號"></div><div id="fx"><div class="g"><select id="fb" aria-label="分店篩選"></select><select id="fd" aria-label="日期篩選"></select></div><div class="g"><div class="seg two" id="fm"><button data-s="內用" aria-pressed="false">內用</button><button data-s="外帶" aria-pressed="false">外帶</button></div><div class="seg two" id="fs"><button data-s="中午" aria-pressed="false">中午</button><button data-s="晚上" aria-pressed="false">晚上</button></div></div></div></div>
 <div id="stat"></div><div id="rows"></div></section>
 <style>
 button.lk{border:0;background:none;color:var(--red);min-height:44px;padding:0 2px;font-size:15px;text-decoration:underline;text-underline-offset:4px;width:auto;display:block;text-align:left}button.lk[aria-pressed=true]{background:none;color:var(--red)}

@@ -1,9 +1,13 @@
-import { BR, MAX, slots, slotOf, now, okDay } from './booking.js';
+import { MENU } from './menu.js';
+import { BR, MAX, slots, slotOf, now, okDay, mins, addDay, DAYS, NEWYEAR } from './booking.js';
 const J = (o, s = 200, h = {}) => new Response(JSON.stringify(o), { status: s, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', ...h } });
 const err = (m, s = 400) => J({ error: m }, s);
 const rnd = n => btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(n)))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=/g, '');
 const sha = async s => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)))].map(b => b.toString(16).padStart(2, '0')).join('');
 const one = (s, n) => String(s ?? '').replace(/[\u0000-\u001f\u007f]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, n);
+const b64 = b => btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=/g, '');
+// 只送給正牌的推播服務
+const PUSH = h => /(^|\.)push\.apple\.com$|^fcm\.googleapis\.com$|(^|\.)push\.services\.mozilla\.com$|(^|\.)notify\.windows\.com$/.test(h);
 const PATH = /^[a-z]{2,8}\/[A-Za-z0-9_\-]{1,200}$/;
 
 export default {
@@ -21,6 +25,8 @@ export class Store {
     this.sql.exec('CREATE TABLE IF NOT EXISTS sess(id TEXT PRIMARY KEY, exp INTEGER NOT NULL)');
     this.sql.exec('CREATE TABLE IF NOT EXISTS hits(k TEXT NOT NULL, at INTEGER NOT NULL)');
     this.sql.exec('CREATE TABLE IF NOT EXISTS codes(c TEXT PRIMARY KEY, id TEXT NOT NULL)');
+    this.sql.exec('CREATE TABLE IF NOT EXISTS subs(ep TEXT PRIMARY KEY, sid TEXT NOT NULL)');
+    this.sql.exec('CREATE TABLE IF NOT EXISTS kv(k TEXT PRIMARY KEY, v TEXT NOT NULL)');
   }
   all(q, ...a) { return this.sql.exec(q, ...a).toArray(); }
   get(p) { const r = this.all('SELECT data FROM docs WHERE path=?', p)[0]; return r ? JSON.parse(r.data) : null; }
@@ -37,6 +43,30 @@ export class Store {
     if (this.all('SELECT COUNT(*) n FROM hits WHERE k=? AND at>?', k, t - sec * 1000)[0].n >= n) return false;
     this.sql.exec('INSERT INTO hits(k,at) VALUES(?,?)', k, t); return true;
   }
+  // ---- 手機通知 ----
+  async vapid() {
+    let r = this.all("SELECT v FROM kv WHERE k='vapid'")[0];
+    if (!r) {
+      const k = await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify']);
+      const v = JSON.stringify({ pub: b64(await crypto.subtle.exportKey('raw', k.publicKey)), jwk: await crypto.subtle.exportKey('jwk', k.privateKey) });
+      this.sql.exec("INSERT OR IGNORE INTO kv(k,v) VALUES('vapid',?)", v); r = this.all("SELECT v FROM kv WHERE k='vapid'")[0];
+    }
+    return JSON.parse(r.v);
+  }
+  async notify(site, only) {
+    const S = only ? [{ ep: only }] : this.all('SELECT ep FROM subs'); if (!S.length) return 0;
+    const v = await this.vapid(), key = await crypto.subtle.importKey('jwk', v.jwk, { name: 'ECDSA', namedCurve: 'P-256' }, false, ['sign']), T = new TextEncoder(); let ok = 0;
+    await Promise.all(S.map(async ({ ep }) => {
+      try {
+        const h = b64(T.encode(JSON.stringify({ typ: 'JWT', alg: 'ES256' }))) + '.' + b64(T.encode(JSON.stringify({ aud: new URL(ep).origin, exp: Math.floor(Date.now() / 1000) + 43200, sub: site })));
+        const t = h + '.' + b64(await crypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, key, T.encode(h)));
+        const r = await fetch(ep, { method: 'POST', headers: { authorization: `vapid t=${t}, k=${v.pub}`, ttl: '7200', urgency: 'high' } });
+        if (r.ok) ok++; else { console.log('push', r.status); if (r.status === 404 || r.status === 410) this.sql.exec('DELETE FROM subs WHERE ep=?', ep); }
+      } catch (e) { console.log('push', String(e)); }
+    }));
+    return ok;
+  }
+  sid(q) { return /(?:^|;\s*)sid=([\w-]+)/.exec(q.headers.get('cookie') || '')?.[1]; }
   async staff(q) {
     const c = /(?:^|;\s*)sid=([\w-]+)/.exec(q.headers.get('cookie') || '')?.[1]; if (!c) return false;
     return !!this.all('SELECT 1 x FROM sess WHERE id=? AND exp>?', await sha(c), Date.now())[0];
@@ -45,6 +75,14 @@ export class Store {
   free(b, d, n) {
     const caps = Object.fromEntries(this.col('caps').map(x => [x.id, x]));
     return slots({ b, d, n, orders: this.day(b, d), caps, web: this.get('take/web')?.list || [], dine: this.get('take/dine')?.list });
+  }
+  // 客人能點的菜：內建菜單＋店員改過的，扣掉售完和酒
+  food(b) {
+    const m = new Map; for (const c in MENU) for (const [n, p] of MENU[c]) m.set(n, p);
+    for (const e of this.col('menu')) if (MENU[e.cat]) { if (e.hidden || !+e.price) m.delete(String(e.name)); else m.set(String(e.name), +e.price); }
+    for (const n of this.get('take/out' + b)?.list || []) m.delete(n);
+    for (const n of [...m.keys()]) if (/啤酒/.test(n)) m.delete(n);
+    return m;
   }
   async fetch(q) { try { return await this.route(q); } catch (e) { console.error(e); return err('系統忙碌中，請再試一次', 500); } }
   async route(q) {
@@ -60,22 +98,37 @@ export class Store {
       return J(this.free(b, d, n));
     }
     if (p === 'book' && post) {
+      const M = ['內用', '外帶', '外送'].includes(B.mode) ? B.mode : '內用', eat = M === '內用';
       if (B.web) return J({ code: rnd(9) }); // 機器人填的隱藏欄位
       const b = +B.b, adult = Math.floor(+B.adult) || 0, kid = Math.floor(+B.kid) || 0, n = adult + kid, name = one(B.name, 20), phone = one(B.phone, 20), d = String(B.date || ''), t = String(B.time || '');
       const key = one(B.key, 40), done = key && this.all('SELECT c FROM codes WHERE id=?', 'w' + key.replace(/[^\w-]/g, ''))[0]; if (done) return J({ code: done.c });
       if (!BR[b] || !okDay(d) || !/^\d\d:\d\d$/.test(t)) return err('請選分店、日期和時間');
-      if (adult < 1 || kid < 0) return err('請選大人人數');
-      if (n > MAX) return err(`${MAX + 1} 位以上請用 LINE 跟店家訂位`);
+      if (eat && (adult < 1 || kid < 0)) return err('請選大人人數');
+      if (eat && n > MAX) return err(`${MAX + 1} 位以上請用 LINE 跟店家訂位`);
       const ph = phone.replace(/\D/g, ''); if (!name) return err('請填姓名'); if (ph.length < 8 || ph.length > 15) return err('電話好像不對，請再看一下');
+      const adds = [], food = eat ? null : this.food(b), addr = one(B.addr, 120), ute = ['需要餐具', '不用餐具'].includes(B.ute) ? B.ute : '', want = !eat && !!B.want;
+      if (!eat) {
+        const t0 = now(); if (d < t0.day || d > addDay(t0.day, DAYS)) return err('只能訂今天起 30 天內');
+        if (d >= NEWYEAR[0] && d <= NEWYEAR[1]) return err('過年期間請用年菜預訂');
+        if (mins(t) >= 1440 || d === t0.day && mins(t) < t0.min + 20) return err('這個時間太趕了，請選晚一點');
+        for (const x of Array.isArray(B.items) ? B.items.slice(0, 60) : []) {
+          const nm = String(x?.n || ''), qty = Math.floor(+x?.q) || 0; if (qty < 1) continue; if (qty > 99) return err('數量太多了，請用 LINE 跟店家說');
+          if (!food.has(nm)) return err(`「${one(nm, 30)}」剛剛售完了，請換一樣`, 409);
+          adds.push({ name: nm, price: String(food.get(nm)), qty, sp: /（辣）/.test(nm) && !/餐盒/.test(nm) && ['不辣', '小辣', '中辣', '大辣'].includes(x.sp) ? x.sp : '' });
+        }
+        if (!adds.length && !want) return err('還沒點餐'); if (M === '外送' && !addr) return err('請填外送地址'); if (!ute) return err('請選要不要餐具');
+      }
       if (!this.limit('book:' + ip, 10, 3600)) return err('送出太多次了，請稍後再試，或用 LINE 跟店家訂位', 429);
       const t0 = now(), mine = this.col('orders').filter(o => o.web && !o.cancel && o.date >= t0.day && String(o.phone).replace(/\D/g, '') === ph);
-      if (mine.some(o => o.date === d && slotOf(o.time) === slotOf(t))) return err('這支電話在這個時段已經有訂位了，要修改請用 LINE 跟店家說', 409);
-      if (mine.length >= 3) return err('這支電話已經有 3 筆訂位，要再訂請用 LINE 跟店家說', 409);
-      if (!this.free(b, d, n).times.find(x => x.t === t)?.ok) return err('這個時間剛剛被訂走了，請選其他時間', 409);
+      if (eat && mine.some(o => o.mode === '內用' && o.date === d && slotOf(o.time) === slotOf(t))) return err('這支電話在這個時段已經有訂位了，要修改請用 LINE 跟店家說', 409);
+      if (mine.length >= 5) return err('這支電話已經有 5 筆還沒到的訂位或訂單，要再訂請用 LINE 跟店家說', 409);
+      if (eat && !this.free(b, d, n).times.find(x => x.t === t)?.ok) return err('這個時間剛剛被訂走了，請選其他時間', 409);
       const id = 'w' + (key.replace(/[^\w-]/g, '') || rnd(12)), code = rnd(16), chair = one(B.chair, 8);
-      const note = [/^(\d 張|3 張以上)$/.test(chair) ? '兒童座椅 ' + chair : '', one(B.note, 150)].filter(Boolean).join('、');
+      const tax = eat || !/^\d{8}$/.test(B.tax || '') ? '' : B.tax, carr = eat || !/^\/[0-9A-Z.+-]{7}$/.test(B.carr || '') ? '' : B.carr, go = M === '外送';
+      const note = [eat && /^(\d 張|3 張以上)$/.test(chair) ? '兒童座椅 ' + chair : '', M === '外帶' ? ute : '', want ? '客人想了解套餐' : '', one(B.note, 150), M === '外帶' && tax ? '統編 ' + tax : '', M === '外帶' && carr ? '載具 ' + carr : ''].filter(Boolean).join('、');
       this.sql.exec('INSERT INTO codes(c,id) VALUES(?,?)', code, id);
-      this.put('orders/' + id, { id, table: '', branch: BR[b], mode: '內用', name, phone, date: d, slot: slotOf(t), time: t, adult, kid, source: '網路訂位', sets: [], adds: [], note, stay: 0, left: '', wait: false, pend: true, web: true, created: Date.now() });
+      this.put('orders/' + id, { id, table: '', branch: BR[b], mode: M, name, phone, date: d, slot: slotOf(t), time: t, adult: eat ? adult : 0, kid: eat ? kid : 0, source: '網路訂位', sets: [], adds, note, ...(go ? { addr, ute, tax, carr, paid: '還沒收', dfee: '' } : {}), stay: 0, left: '', wait: false, pend: true, web: true, created: Date.now() });
+      this.ctx.waitUntil(this.notify(u.origin));
       return J({ code });
     }
     if (p === 'menu' && !post) return J({ items: this.col('menu').map(e => ({ cat: String(e.cat), name: String(e.name), price: +e.price || 0, hidden: !!e.hidden })), out: [0, 1].map(b => this.get('take/out' + b)?.list || []) });
@@ -83,8 +136,8 @@ export class Store {
       const c = post ? B.c : u.searchParams.get('c'), r = /^[\w-]{10,40}$/.test(c || '') && this.all('SELECT id FROM codes WHERE c=?', c)[0], o = r && this.get('orders/' + r.id);
       if (!r) return err('找不到這筆訂位', 404);
       if (!o) return J({ state: 'gone' });
-      if (post && B.cancel && !o.cancel) { if (o.date < now().day) return err('這筆訂位已經過了'); o.cancel = true; o.gc = true; this.put('orders/' + r.id, o); }
-      return J({ state: o.gc ? 'mine' : o.cancel ? 'no' : o.pend ? 'wait' : 'ok', branch: o.branch, date: o.date, time: o.time, adult: o.adult, kid: o.kid, name: o.name, note: o.note || '' });
+      if (post && B.cancel && !o.cancel) { if (o.date < now().day) return err('這一筆已經過了'); if (o.mode !== '內用' && !o.pend) return err('店家已經確認，要取消請直接聯絡店家', 409); o.cancel = true; o.gc = true; this.put('orders/' + r.id, o); }
+      return J({ state: o.gc ? 'mine' : o.cancel ? 'no' : o.pend ? 'wait' : 'ok', branch: o.branch, date: o.date, time: o.time, adult: o.adult, kid: o.kid, name: o.name, note: o.note || '', mode: o.mode, addr: o.addr || '', fee: +o.dfee || 0, items: (o.adds || []).filter(a => a.name).map(a => ({ n: a.name, q: a.qty, p: +a.price || 0, sp: a.sp || '' })) });
     }
 
     // ---- 店員 ----
@@ -98,7 +151,20 @@ export class Store {
     }
     if (!await this.staff(q)) return err('請先登入', 401);
     if (p === 'me') return J({ ok: 1 });
-    if (p === 'logout' && post) { this.sql.exec('DELETE FROM sess' + (B.all ? '' : ' WHERE id=?'), ...(B.all ? [] : [await sha(/sid=([\w-]+)/.exec(q.headers.get('cookie'))[1])])); for (const w of this.ctx.getWebSockets()) if (B.all) w.close(4001, 'logout'); return J({ ok: 1 }, 200, { 'set-cookie': 'sid=; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=0' }); }
+    if (p === 'push') {
+      if (!post) return J({ key: (await this.vapid()).pub });
+      let h; try { const e = new URL(B.ep); h = e.protocol === 'https:' && PUSH(e.hostname) && B.ep.length < 1500; } catch {}
+      if (!h) return err('這個瀏覽器不支援通知');
+      this.sql.exec('INSERT INTO subs(ep,sid) VALUES(?,?) ON CONFLICT(ep) DO UPDATE SET sid=excluded.sid', B.ep, await sha(this.sid(q)));
+      return J({ ok: 1, sent: B.keep ? 1 : await this.notify(u.origin, B.ep) });
+    }
+    if (p === 'pending') {
+      const L = this.col('orders').filter(o => o.pend && !o.cancel && o.date >= now().day).sort((a, b) => b.created - a.created), o = L[0];
+      return J({ n: L.length, last: o ? { id: o.id, name: o.name, branch: o.branch, mode: o.mode, date: o.date, time: o.time, size: (o.adult || 0) + (o.kid || 0), created: o.created } : null });
+    }
+    if (p === 'logout' && post) {
+      if (B.all) this.sql.exec('DELETE FROM subs'); else this.sql.exec('DELETE FROM subs WHERE sid=?', await sha(this.sid(q)));
+      this.sql.exec('DELETE FROM sess' + (B.all ? '' : ' WHERE id=?'), ...(B.all ? [] : [await sha(/sid=([\w-]+)/.exec(q.headers.get('cookie'))[1])])); for (const w of this.ctx.getWebSockets()) if (B.all) w.close(4001, 'logout'); return J({ ok: 1 }, 200, { 'set-cookie': 'sid=; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=0' }); }
     if (p === 'ws') {
       if (q.headers.get('upgrade') !== 'websocket') return err('需要 websocket', 426);
       const { 0: a, 1: s } = new WebSocketPair(); this.ctx.acceptWebSocket(s);

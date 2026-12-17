@@ -157,7 +157,7 @@ export class Store {
   // 客人能點的菜：內建菜單＋店員改過的，扣掉售完和酒
   food(b) {
     const m = new Map; for (const c in MENU) for (const [n, p] of MENU[c]) m.set(n, p);
-    for (const e of this.col('menu')) if (MENU[e.cat]) { if (e.hidden || !+e.price) m.delete(String(e.name)); else m.set(String(e.name), +e.price); }
+    for (const e of this.col('menu')) if (MENU[e.cat] && !/^(蝦醬|黃豆|蒜香)時蔬$/.test(e.name)) { if (e.hidden || !+e.price) m.delete(String(e.name)); else m.set(String(e.name), +e.price); }
     for (const n of this.get('take/out' + b)?.list || []) m.delete(n);
     for (const n of [...m.keys()]) if (/啤酒|生蝦|熱烏龍/.test(n)) m.delete(n); // 生蝦、熱烏龍不能外帶外送
     return m;
@@ -208,7 +208,7 @@ export class Store {
           const nm = String(x?.n || ''), qty = Math.floor(+x?.q) || 0; if (qty < 1) continue; if (qty > 99) return err('數量太多了，請用 LINE 跟店家說');
           if (/生蝦|熱烏龍/.test(nm)) return err(`「${one(nm, 30)}」不能外帶、外送，請換一樣`, 409);
           if (!food.has(nm)) return err(`「${one(nm, 30)}」剛剛售完了，請換一樣`, 409);
-          adds.push({ name: nm, price: String(food.get(nm)), qty, sp: /（辣）/.test(nm) && !/餐盒/.test(nm) && ['不辣', '小辣', '中辣', '大辣'].includes(x.sp) ? x.sp : '' });
+          adds.push({ name: nm, price: String(food.get(nm)), qty, sp: '' });
         }
         if (!adds.length && !want) return err('還沒點餐'); if (M === '外送' && !addr) return err('請填外送地址'); if (!ute) return err('請選要不要餐具');
       }

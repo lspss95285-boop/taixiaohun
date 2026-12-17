@@ -27,7 +27,7 @@ nav button{border:0;border-radius:10px 10px 0 0;background:#294e75;color:#ffffff
 nav button[aria-pressed=true]{background:var(--bg);color:var(--red)}
 </style>
 <style>#lg{position:fixed;inset:0;z-index:99;background:#f1f5fa;color:#24324a;display:grid;place-items:center;padding:24px;overflow:auto}#lg form{width:100%;max-width:360px;display:grid;gap:12px}#lg h2{font-size:26px;margin:0;background:none;padding:0}#lg p{margin:0;color:#9c4f0c;font-weight:700;min-height:1.5em}#off{position:fixed;inset:0 0 auto;z-index:60;background:#9c4f0c;color:#fff;text-align:center;font-weight:700;padding:8px calc(12px + env(safe-area-inset-left))}</style>
-<div id="lg" hidden><form><h2>店員登入</h2><label for="lgp">密碼</label><input id="lgp" type="password" autocomplete="current-password" required><button class="go">登入</button><p id="lgm" role="alert"></p></form></div><div id="off" role="status" hidden>連線中斷，重新連線中…</div>
+<div id="lg" hidden><form><h2>店員登入</h2><label for="lgp">密碼</label><input id="lgp" type="password" autocapitalize="none" autocorrect="off" spellcheck="false" autocomplete="current-password" required><label style="display:flex;gap:10px;align-items:center;min-height:44px"><input type="checkbox" style="width:22px;min-height:22px;height:22px;-webkit-appearance:auto;appearance:auto" onchange="this.form.querySelector('#lgp').type=this.checked?'text':'password'">顯示密碼</label><button class="go">登入</button><p id="lgm" role="alert"></p></form></div><div id="off" role="status" hidden>連線中斷，重新連線中…</div>
 <script>{
 // 讓原本的店員頁直接用自己的網站存資料
 const $=i=>document.getElementById(i),D=new Map,subs=new Set;let ws,ok=false,tries=0,ready,first=new Promise(r=>ready=r),seen=null,ac;

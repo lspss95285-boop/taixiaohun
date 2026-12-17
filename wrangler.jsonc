@@ -2,6 +2,7 @@
   // 泰銷魂訂位網站。新的、獨立的 Worker，跟肉排賣肉乾分開
   "name": "taixiaohun",
   "main": "src/index.js",
+  "keep_vars": true,
   "compatibility_date": "2026-06-01",
   "assets": { "directory": "./public", "binding": "ASSETS", "run_worker_first": ["/api/*"] },
   "durable_objects": { "bindings": [{ "name": "STORE", "class_name": "Store" }] },

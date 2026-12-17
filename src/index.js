@@ -89,7 +89,7 @@ export class Store {
 
     // ---- 店員 ----
     if (p === 'login' && post) {
-      const pw = this.env.STAFF_PASSWORD; if (!pw || pw.length < 8) return err('還沒設定店員密碼（STAFF_PASSWORD，至少 8 個字）', 503);
+      const pw = one(this.env.STAFF_PASSWORD, 200); if (!pw) return err('網站還沒設定店員密碼，請到 Cloudflare 新增 STAFF_PASSWORD', 503); if (pw.length < 8) return err('店員密碼太短，請到 Cloudflare 改成 8 個字以上', 503);
       if (!this.limit('login:' + ip, 8, 900)) return err('試太多次了，請 15 分鐘後再試', 429);
       if (await sha('a' + one(B.pw, 200)) !== await sha('a' + pw)) return err('密碼不對', 401);
       const c = rnd(24); this.sql.exec('DELETE FROM sess WHERE exp<?', Date.now());

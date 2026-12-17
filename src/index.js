@@ -253,7 +253,7 @@ export class Store {
         return J({ state: o.gc ? 'mine' : o.cancel ? 'no' : !o.wait ? 'in' : o.date < t0.day ? 'old' : o.call ? 'call' : 'wait', ahead: Math.max(0, i), branch: o.branch, name: o.name, n: (o.adult || 0) + (o.kid || 0) });
       }
       const b = +(post ? B.b : u.searchParams.get('b')); if (!BR[b]) return err('請重新掃描 QR');
-      const open = (this.get('take/wq')?.list || []).includes(`${b}|${t0.day}`), L = Q(b);
+      const open = (this.get('take/wq')?.list || []).some(x => x === `${b}|on` || x === `${b}|${t0.day}`), L = Q(b);
       if (!post) return J({ open, branch: BR[b], n: L.length });
       const key = one(B.key, 40).replace(/[^\w-]/g, ''), done = key && this.all('SELECT c FROM codes WHERE id=?', 'q' + key)[0]; if (done) return J({ code: done.c });
       if (B.web) return J({ code: rnd(9) });

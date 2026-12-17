@@ -14,6 +14,7 @@ const KEEP = 365 * 86400, ck = c => ({ 'set-cookie': `sid=${c}; Path=/; HttpOnly
 const when = o => `${o.branch.slice(0, 2)}店 ${+o.date.slice(5, 7)}/${+o.date.slice(8)}（${'日一二三四五六'[new Date(Date.parse(o.date)).getUTCDay()]}）${o.time}`;
 const n0 = () => Date.now();
 const SLIP12 = [["B",1,2809],["B",2,3705],["B",5,1760],["B",6,5059],["B",8,1520],["B",9,1130],["B",10,1480],["B",11,1400],["B",12,3011],["B",13,4769],["B",15,1170],["B",16,3693],["C",5,322],["C",11,181],["C",12,283],["C",13,115],["F",8,4850],["F",15,3200],["H",9,3810],["H",17,5395],["I",7,2586],["I",7,340],["I",9,660],["I",14,2652],["K",4,5880],["J",9,1480],["K",9,4420],["J",16,1470],["K",16,4410]];
+const CLOSE12 = [[1,36501,11536,16623],[2,24306,6454,3549],[3,34784,20614,0],[4,69669,21252,3795],[5,90807,36092,53930],[6,112847,52563,1797],[7,23978,10234,2960],[8,18211,1509,2125],[9,18178,300,0],[10,18266,11921,3210],[11,58423,17575,10845],[12,101069,31778,5851],[13,82242,44226,0],[14,21768,4625,6360],[15,40179,14472,5165],[16,19573,6284,0],[17,24814,4336,5490]];
 const PATH = /^[a-z]{2,8}\/[A-Za-z0-9_\-]{1,200}$/;
 
 export default {
@@ -38,6 +39,11 @@ export class Store {
     if (!this.all("SELECT 1 x FROM kv WHERE k='slip12'")[0]) {
       SLIP12.forEach(([c, d, a], i) => { const D = '2026-12-' + String(d).padStart(2, '0'); this.sql.exec('INSERT OR IGNORE INTO docs(path,data,at) VALUES(?,?,?)', `slip/0-${D}-s${i}`, JSON.stringify({ b: 0, d: D, c, a, at: i }), Date.now()); });
       this.sql.exec("INSERT INTO kv(k,v) VALUES('slip12','1')");
+    }
+    // 12/1～12/17 竹北的結帳，店裡自己存過的那天不動
+    if (!this.all("SELECT 1 x FROM kv WHERE k='close12'")[0]) {
+      for (const [d, v, t, e] of CLOSE12) this.sql.exec('INSERT OR IGNORE INTO docs(path,data,at) VALUES(?,?,?)', 'close/0-2026-12-' + String(d).padStart(2, '0'), JSON.stringify({ rev: String(v), by: '', tr: t ? [{ n: '', a: String(t) }] : [], ex: e ? [{ n: '支出', a: String(e) }] : [], note: '' }), Date.now());
+      this.sql.exec("INSERT INTO kv(k,v) VALUES('close12','1')");
     }
     this.P = {}; // 出單機最後一次來報到的時間和狀態
   }

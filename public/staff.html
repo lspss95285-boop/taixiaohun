@@ -881,7 +881,7 @@ $('pnf').onclick=async e=>{const b=e.target.closest('[data-p]');if(!b)return;con
 $('pnf').onchange=async e=>{const n=e.target.dataset.rt;if(!n)return;if(!db)return toast('目前連不上，沒有儲存');const m={...PRT,[n]:e.target.value};try{await db.doc('prn/route').set({m});PRT=m;toast('已儲存')}catch{toast('沒有成功，請再試一次')}};
 
 // ---- 按空桌直接開桌（現場來的客人） ----
-var bNew=null;document.head.insertAdjacentHTML('beforeend','<style>.tbx{cursor:pointer}.tbx .ntb{display:block;width:100%;min-height:26px;padding:0;border:0;background:none;color:var(--mute);font-size:22px;line-height:1}</style>');
+var bNew=null;document.head.insertAdjacentHTML('beforeend','<style>.tbx{cursor:pointer}.tbx .ntb{display:block;width:100%;min-height:26px;padding:0;border:0;background:none;color:var(--mute);font-size:22px;line-height:1}.tbx.rd:has(.bb){border:1.5px solid var(--edge);border-radius:44px;background:var(--card);padding:10px 5px 6px}.tbx.rd:has(.bb)>p{display:block;border:0;background:none;aspect-ratio:auto;border-radius:0;margin:0}.tbx.rd:has(.bb)>.bb:last-child{border-radius:10px 10px 36px 36px;padding-bottom:12px}.tbx.rd>.bb span{white-space:normal}.tbx.rd .ntb{min-height:18px;font-size:19px}.tbx.rd.can:has(.bb){border-color:var(--red);border-style:dashed}</style>');
 const nClash=t=>{const q={...blank(),branch:bB,mode:'內用',date:bD,time:nowt()};return occ({...q,stay:1})[t]||occ(q)[t]};
 $('bg').addEventListener('click',e=>{if(noClick||dg?.on||e.target.closest('[data-bo]'))return;const c=e.target.closest('.tbx');if(!c)return;if(!db||state!=='ok')return toast('目前連不上，請稍後再試');const t=under(c,e.clientX,e.clientY),now=bD===today()&&!(bS==='晚上'&&mins(nowt())<960),x=now&&nClash(t);
  if(x&&x.time<=nowt())return toast(`${t} 現在是${x.name||'其他客人'}的，點他的名字可以加點`);bO='';bNew={t,n:0,now,x};sheet()});

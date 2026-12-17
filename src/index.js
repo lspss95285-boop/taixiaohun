@@ -11,6 +11,7 @@ const PUSH = h => /(^|\.)push\.apple\.com$|^fcm\.googleapis\.com$|(^|\.)push\.se
 // 登入保留一年，每次打開或收到通知都重新算
 const KEEP = 365 * 86400, ck = c => ({ 'set-cookie': `sid=${c}; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=${KEEP}` });
 const when = o => `${o.branch.slice(0, 2)}店 ${+o.date.slice(5, 7)}/${+o.date.slice(8)}（${'日一二三四五六'[new Date(Date.parse(o.date)).getUTCDay()]}）${o.time}`;
+const n0 = () => Date.now();
 const PATH = /^[a-z]{2,8}\/[A-Za-z0-9_\-]{1,200}$/;
 
 export default {
@@ -30,6 +31,8 @@ export class Store {
     this.sql.exec('CREATE TABLE IF NOT EXISTS codes(c TEXT PRIMARY KEY, id TEXT NOT NULL)');
     this.sql.exec('CREATE TABLE IF NOT EXISTS subs(ep TEXT PRIMARY KEY, sid TEXT NOT NULL)');
     this.sql.exec('CREATE TABLE IF NOT EXISTS kv(k TEXT PRIMARY KEY, v TEXT NOT NULL)');
+    this.sql.exec('CREATE TABLE IF NOT EXISTS prn(id TEXT PRIMARY KEY, p TEXT NOT NULL, at INTEGER NOT NULL, t TEXT NOT NULL, png TEXT NOT NULL, n INTEGER NOT NULL, err TEXT NOT NULL)');
+    this.P = {}; // 出單機最後一次來報到的時間和狀態
   }
   all(q, ...a) { return this.sql.exec(q, ...a).toArray(); }
   get(p) { const r = this.all('SELECT data FROM docs WHERE path=?', p)[0]; return r ? JSON.parse(r.data) : null; }
@@ -45,6 +48,36 @@ export class Store {
     const t = Date.now(); this.sql.exec('DELETE FROM hits WHERE at<?', t - 864e5);
     if (this.all('SELECT COUNT(*) n FROM hits WHERE k=? AND at>?', k, t - sec * 1000)[0].n >= n) return false;
     this.sql.exec('INSERT INTO hits(k,at) VALUES(?,?)', k, t); return true;
+  }
+  // ---- 出單機（Star CloudPRNT：出單機每隔幾秒自己來問有沒有要印的） ----
+  toks() {
+    let T = JSON.parse(this.all("SELECT v FROM kv WHERE k='prt'")[0]?.v || 'null');
+    if (!T) { T = Object.fromEntries(['0k', '0c', '1k', '1c'].map(k => [rnd(12), k])); this.sql.exec("INSERT INTO kv(k,v) VALUES('prt',?)", JSON.stringify(T)); }
+    return T;
+  }
+  // 超過兩小時沒印的不再自動印，免得隔天開機印出昨天的單
+  job(k) { return this.all("SELECT id,n FROM prn WHERE p=? AND err='' AND at>? ORDER BY at,id LIMIT 1", k, Date.now() - 72e5)[0]; }
+  async cloud(q, u, tok) {
+    const k = /^[\w-]{12,40}$/.test(tok) && this.toks()[tok]; if (!k) return new Response(null, { status: 404 });
+    const S = u.searchParams, live = this.P[k] ??= {}; live.seen = Date.now();
+    if (q.method === 'POST') {
+      let B = {}; try { B = JSON.parse((await q.text()).slice(0, 2e4)) || {}; } catch {}
+      let c = String(B.statusCode || '200'); try { c = decodeURIComponent(c); } catch {} live.code = c.slice(0, 40);
+      const on = this.get('prn/on')?.list || []; if (!on.includes(k)) this.put('prn/on', { list: [...on, k] });
+      const j = /^2/.test(c) && !B.printingInProgress && !B.jobToken && this.job(k);
+      return J(j ? { jobReady: true, mediaTypes: ['image/png'], jobToken: j.id + '.' + j.n } : { jobReady: false });
+    }
+    const t = (S.get('token') || '').split('.')[0], j = t ? this.all('SELECT id,n FROM prn WHERE id=? AND p=?', t, k)[0] : this.job(k);
+    if (q.method === 'DELETE') {
+      const c = S.get('code') || '';
+      if (j && /^(2|OK)/i.test(c)) this.sql.exec('DELETE FROM prn WHERE id=?', j.id);
+      else if (j) this.sql.exec('UPDATE prn SET n=n+1, err=? WHERE id=?', /^5/.test(c) && j.n >= 2 ? c.slice(0, 60) : '', j.id); // 缺紙就等補紙再印；檔案印不出來試三次就停
+      return new Response(null, { status: 200 });
+    }
+    if (!S.has('mac') && !S.has('type') && !S.has('token')) return J({ title: 'star_cloudprnt_server_setting', version: '1.0.0', serverSupportProtocol: ['HTTP'] });
+    if (!j) return new Response(null, { status: 404 });
+    const png = Uint8Array.from(atob(this.all('SELECT png FROM prn WHERE id=?', j.id)[0].png), c => c.charCodeAt(0));
+    return new Response(png, { headers: { 'content-type': 'image/png', 'content-length': String(png.length), 'cache-control': 'no-store', 'x-star-cut': 'partial', 'x-star-imageditherpattern': 'none' } });
   }
   // ---- 手機通知 ----
   async vapid() {
@@ -114,6 +147,7 @@ export class Store {
   async fetch(q) { try { return await this.route(q); } catch (e) { console.error(e); return err('系統忙碌中，請再試一次', 500); } }
   async route(q) {
     const u = new URL(q.url), p = u.pathname.slice(5), ip = q.headers.get('cf-connecting-ip') || 'local', post = q.method === 'POST';
+    if (p.startsWith('cp/')) return this.cloud(q, u, p.slice(3));
     if (post || p === 'ws') { const o = q.headers.get('origin'); if (o && new URL(o).host !== u.host) return err('不允許', 403); }
     let B = {};
     if (post) { if (!/application\/json/.test(q.headers.get('content-type') || '')) return err('格式不對', 415); const t = await q.text(); if (t.length > 4e5) return err('資料太大', 413); try { B = JSON.parse(t) || {}; } catch { return err('格式不對'); } }
@@ -227,6 +261,24 @@ export class Store {
       const L = this.col('orders').filter(o => o.pend && !o.cancel && o.date >= now().day).sort((a, b) => b.created - a.created), o = L[0];
       return J({ n: L.length, ev: JSON.parse(this.all("SELECT v FROM kv WHERE k='ev'")[0]?.v || '[]').filter(e => Date.now() - e.at < 12e4), last: o ? { id: o.id, name: o.name, branch: o.branch, mode: o.mode, date: o.date, time: o.time, size: (o.adult || 0) + (o.kid || 0), created: o.created } : null }, 200, await this.keep(q));
     }
+    if (p === 'print') {
+      if (!post) {
+        const R = this.all('SELECT id,p,at,t,err FROM prn ORDER BY at,id'), L = {}, n = Date.now();
+        for (const [tok, k] of Object.entries(this.toks())) L[k] = { tok, ago: this.P[k]?.seen ? n - this.P[k].seen : -1, code: this.P[k]?.code || '', jobs: R.filter(x => x.p === k).map(x => ({ id: x.id, t: x.t, age: n - x.at, err: x.err })) };
+        return J(L);
+      }
+      if (B.del) { this.sql.exec('DELETE FROM prn WHERE id=?', String(B.del)); return J({ ok: 1 }); }
+      if (B.again) { this.sql.exec("UPDATE prn SET err='', n=n+1, at=? WHERE id=?", n0(), String(B.again)); return J({ ok: 1 }); }
+      const L = Array.isArray(B.jobs) ? B.jobs.slice(0, 6) : []; if (!L.length || L.some(x => !/^[01][kc]$/.test(x.p) || !/^iVBOR[A-Za-z0-9+/]+=*$/.test(x.png || ''))) return err('單子有問題，請再按一次');
+      if (this.all('SELECT COUNT(*) n FROM prn')[0].n > 200) { this.sql.exec('DELETE FROM prn WHERE at<?', n0() - 864e5); if (this.all('SELECT COUNT(*) n FROM prn')[0].n > 200) return err('還沒印的單太多了，請先檢查出單機', 409); }
+      if (B.order) { // 兩支手機同時按，只出一次
+        const o = this.get('orders/' + B.order); if (!o) return err('這筆訂單已經不在了', 404);
+        if (JSON.stringify(o.pr || {}) !== JSON.stringify(B.from || {})) return err('剛剛已經有人出過單了，請再看一次', 409);
+        this.put('orders/' + B.order, { ...o, pr: B.to || {}, prAt: n0() });
+      }
+      const t = n0(); L.forEach((x, i) => this.sql.exec("INSERT INTO prn(id,p,at,t,png,n,err) VALUES(?,?,?,?,?,0,'')", t.toString(36) + i + rnd(4).replace(/[-_]/g, 'x'), x.p, t, one(x.t, 60), x.png));
+      return J({ ok: 1 });
+    }
     if (p === 'logout' && post) {
       if (B.all) this.sql.exec('DELETE FROM subs'); else this.sql.exec('DELETE FROM subs WHERE sid=?', await sha(this.sid(q)));
       this.sql.exec('DELETE FROM sess' + (B.all ? '' : ' WHERE id=?'), ...(B.all ? [] : [await sha(/sid=([\w-]+)/.exec(q.headers.get('cookie'))[1])])); for (const w of this.ctx.getWebSockets()) if (B.all) w.close(4001, 'logout'); return J({ ok: 1 }, 200, { 'set-cookie': 'sid=; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=0' }); }
@@ -240,7 +292,7 @@ export class Store {
       if (!PATH.test(B.path || '')) return err('路徑不對');
       const ok = B.data && typeof B.data === 'object' && !Array.isArray(B.data), od = B.path.startsWith('orders/'), was = od && this.get(B.path);
       if (B.op === 'delete') this.put(B.path, null);
-      else if (B.op === 'set' && ok) this.put(B.path, B.data);
+      else if (B.op === 'set' && ok) this.put(B.path, was?.pr ? { ...B.data, pr: was.pr, prAt: was.prAt } : B.data); // 出過的單不會因為修改而忘記
       else if (B.op === 'update' && ok) { const o = this.get(B.path); if (!o) return err('這筆資料已經不在了', 404); this.put(B.path, { ...o, ...B.data }); }
       else return err('格式不對');
       if (was) this.vacate(u.origin, was, this.get(B.path));

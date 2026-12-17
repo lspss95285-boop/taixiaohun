@@ -12,6 +12,7 @@ const PUSH = h => /(^|\.)push\.apple\.com$|^fcm\.googleapis\.com$|(^|\.)push\.se
 const KEEP = 365 * 86400, ck = c => ({ 'set-cookie': `sid=${c}; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=${KEEP}` });
 const when = o => `${o.branch.slice(0, 2)}店 ${+o.date.slice(5, 7)}/${+o.date.slice(8)}（${'日一二三四五六'[new Date(Date.parse(o.date)).getUTCDay()]}）${o.time}`;
 const n0 = () => Date.now();
+const SLIP12 = [["B",1,2809],["B",2,3705],["B",5,1760],["B",6,5059],["B",8,1520],["B",9,1130],["B",10,1480],["B",11,1400],["B",12,3011],["B",13,4769],["B",15,1170],["B",16,3693],["C",5,322],["C",11,181],["C",12,283],["C",13,115],["F",8,4850],["F",15,3200],["H",9,3810],["H",17,5395],["I",7,2586],["I",7,340],["I",9,660],["I",14,2652],["K",4,5880],["J",9,1480],["K",9,4420],["J",16,1470],["K",16,4410]];
 const PATH = /^[a-z]{2,8}\/[A-Za-z0-9_\-]{1,200}$/;
 
 export default {
@@ -32,6 +33,11 @@ export class Store {
     this.sql.exec('CREATE TABLE IF NOT EXISTS subs(ep TEXT PRIMARY KEY, sid TEXT NOT NULL)');
     this.sql.exec('CREATE TABLE IF NOT EXISTS kv(k TEXT PRIMARY KEY, v TEXT NOT NULL)');
     this.sql.exec('CREATE TABLE IF NOT EXISTS prn(id TEXT PRIMARY KEY, p TEXT NOT NULL, at INTEGER NOT NULL, t TEXT NOT NULL, png TEXT NOT NULL, n INTEGER NOT NULL, err TEXT NOT NULL)');
+    // 12 月竹北已經打好的月結單，只放進去一次
+    if (!this.all("SELECT 1 x FROM kv WHERE k='slip12'")[0]) {
+      SLIP12.forEach(([c, d, a], i) => { const D = '2026-12-' + String(d).padStart(2, '0'); this.sql.exec('INSERT OR IGNORE INTO docs(path,data,at) VALUES(?,?,?)', `slip/0-${D}-s${i}`, JSON.stringify({ b: 0, d: D, c, a, at: i }), Date.now()); });
+      this.sql.exec("INSERT INTO kv(k,v) VALUES('slip12','1')");
+    }
     this.P = {}; // 出單機最後一次來報到的時間和狀態
   }
   all(q, ...a) { return this.sql.exec(q, ...a).toArray(); }

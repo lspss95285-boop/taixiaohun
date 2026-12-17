@@ -1,4 +1,5 @@
 import { MENU } from './menu.js';
+import { readSlip } from './slip.js';
 import { BR, MAX, slots, slotOf, now, okDay, mins, addDay, DAYS, NEWYEAR } from './booking.js';
 const J = (o, s = 200, h = {}) => new Response(JSON.stringify(o), { status: s, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', ...h } });
 const err = (m, s = 400) => J({ error: m }, s);
@@ -156,7 +157,7 @@ export class Store {
     if (p.startsWith('cp/')) return this.cloud(q, u, p.slice(3));
     if (post || p === 'ws') { const o = q.headers.get('origin'); if (o && new URL(o).host !== u.host) return err('不允許', 403); }
     let B = {};
-    if (post) { if (!/application\/json/.test(q.headers.get('content-type') || '')) return err('格式不對', 415); const t = await q.text(); if (t.length > 4e5) return err('資料太大', 413); try { B = JSON.parse(t) || {}; } catch { return err('格式不對'); } }
+    if (post) { if (!/application\/json/.test(q.headers.get('content-type') || '')) return err('格式不對', 415); const t = await q.text(); if (t.length > (p === 'read' ? 4e6 : 4e5)) return err('資料太大', 413); try { B = JSON.parse(t) || {}; } catch { return err('格式不對'); } }
 
     // ---- 客人 ----
     if (p === 'slots' && !post) {
@@ -293,6 +294,11 @@ export class Store {
       const { 0: a, 1: s } = new WebSocketPair(); this.ctx.acceptWebSocket(s);
       s.send(JSON.stringify({ all: Object.fromEntries(this.all('SELECT path,data FROM docs').map(r => [r.path, JSON.parse(r.data)])) }));
       return new Response(null, { status: 101, webSocket: a });
+    }
+    if (p === 'read' && post) {
+      const m = /^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/=]+)$/.exec(String(B.img || '')); if (!m) return err('照片格式不對');
+      if (!this.limit('read', 300, 86400)) return err('今天讀太多張了，請用手打或明天再傳', 429);
+      const x = await readSlip(this.env, m[1], m[2]); return x.e ? err(x.e, x.s || 502) : J(x);
     }
     if (p === 'write' && post) {
       if (!PATH.test(B.path || '')) return err('路徑不對');

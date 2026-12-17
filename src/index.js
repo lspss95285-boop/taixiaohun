@@ -10,6 +10,7 @@ const b64 = b => btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g, 
 const PUSH = h => /(^|\.)push\.apple\.com$|^fcm\.googleapis\.com$|(^|\.)push\.services\.mozilla\.com$|(^|\.)notify\.windows\.com$/.test(h);
 // 登入保留一年，每次打開或收到通知都重新算
 const KEEP = 365 * 86400, ck = c => ({ 'set-cookie': `sid=${c}; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=${KEEP}` });
+const when = o => `${o.branch.slice(0, 2)}店 ${+o.date.slice(5, 7)}/${+o.date.slice(8)}（${'日一二三四五六'[new Date(Date.parse(o.date)).getUTCDay()]}）${o.time}`;
 const PATH = /^[a-z]{2,8}\/[A-Za-z0-9_\-]{1,200}$/;
 
 export default {
@@ -69,6 +70,19 @@ export class Store {
     }));
     return ok;
   }
+  // 通知內容先記著，手機收到推播再來拿
+  async tell(site, title, body, tag) {
+    const L = JSON.parse(this.all("SELECT v FROM kv WHERE k='ev'")[0]?.v || '[]').filter(e => Date.now() - e.at < 12e4 && e.tag !== tag);
+    this.sql.exec("INSERT INTO kv(k,v) VALUES('ev',?) ON CONFLICT(k) DO UPDATE SET v=excluded.v", JSON.stringify([{ title, body, tag, at: Date.now() }, ...L].slice(0, 5)));
+    return this.notify(site);
+  }
+  // 有訂位空出來：看候補的客人裡誰現在坐得下，通知店員
+  vacate(site, was, o) {
+    if (!was || was.mode !== '內用' || was.wait || was.cancel || o && !o.cancel && !o.wait && o.branch === was.branch && o.date === was.date && o.time === was.time) return;
+    const b = BR.indexOf(was.branch); if (b < 0) return;
+    for (const w of this.col('orders').filter(x => x.wl && x.wait && !x.cancel && x.branch === was.branch && x.date === was.date).sort((a, b) => a.created - b.created))
+      if (this.free(b, w.date, (w.adult || 0) + (w.kid || 0)).times.find(x => x.t === w.time)?.ok) return this.ctx.waitUntil(this.tell(site, `候補有位子了：${w.name} ${(w.adult || 0) + (w.kid || 0)} 位`, `${when(w)}，請聯絡客人`, 'v' + w.id));
+  }
   sid(q) { return /(?:^|;\s*)sid=([\w-]+)/.exec(q.headers.get('cookie') || '')?.[1]; }
   // 店員密碼換過，舊手機全部登出、通知也停
   async pwc() {
@@ -120,6 +134,9 @@ export class Store {
       if (eat && n > MAX) return err(`${MAX + 1} 位以上請用 LINE 跟店家訂位`);
       const ph = phone.replace(/\D/g, ''); if (!name) return err('請填姓名'); if (ph.length < 8 || ph.length > 15) return err('電話好像不對，請再看一下');
       const adds = [], food = eat ? null : this.food(b), addr = one(B.addr, 120), ute = ['需要餐具', '不用餐具'].includes(B.ute) ? B.ute : '', want = !eat && !!B.want;
+      // 時間滿了可以排候補
+      const sl = eat ? this.free(b, d, n).times.find(x => x.t === t) : null, wl = !!(eat && B.wl && sl?.full);
+      if ((this.get('take/web')?.list || []).includes(`${b}|${d}|休`)) return err('這天公休，請選其他日期', 409);
       if (!eat) {
         const t0 = now(); if (d < t0.day || d > addDay(t0.day, DAYS)) return err('只能訂今天起 30 天內');
         if (d >= NEWYEAR[0] && d <= NEWYEAR[1]) return err('過年期間請用年菜預訂');
@@ -133,24 +150,59 @@ export class Store {
       }
       if (!this.limit('book:' + ip, 10, 3600)) return err('送出太多次了，請稍後再試，或用 LINE 跟店家訂位', 429);
       const t0 = now(), mine = this.col('orders').filter(o => o.web && !o.cancel && o.date >= t0.day && String(o.phone).replace(/\D/g, '') === ph);
-      if (eat && mine.some(o => o.mode === '內用' && o.date === d && slotOf(o.time) === slotOf(t))) return err('這支電話在這個時段已經有訂位了，要修改請用 LINE 跟店家說', 409);
+      if (eat && mine.some(o => o.mode === '內用' && !!o.wait === wl && o.date === d && slotOf(o.time) === slotOf(t))) return err(`這支電話在這個時段已經${wl ? '排過候補' : '有訂位'}了，要修改請用 LINE 跟店家說`, 409);
       if (mine.length >= 5) return err('這支電話已經有 5 筆還沒到的訂位或訂單，要再訂請用 LINE 跟店家說', 409);
-      if (eat && !this.free(b, d, n).times.find(x => x.t === t)?.ok) return err('這個時間剛剛被訂走了，請選其他時間', 409);
+      if (eat && !sl?.ok && !wl) return err('這個時間剛剛被訂走了，請選其他時間', 409);
       const id = 'w' + (key.replace(/[^\w-]/g, '') || rnd(12)), code = rnd(16), chair = one(B.chair, 8);
       const tax = eat || !/^\d{8}$/.test(B.tax || '') ? '' : B.tax, carr = eat || !/^\/[0-9A-Z.+-]{7}$/.test(B.carr || '') ? '' : B.carr, go = M === '外送';
       const note = [eat && /^(\d 張|3 張以上)$/.test(chair) ? '兒童座椅 ' + chair : '', M === '外帶' ? ute : '', want ? '客人想了解套餐' : '', one(B.note, 150), M === '外帶' && tax ? '統編 ' + tax : '', M === '外帶' && carr ? '載具 ' + carr : ''].filter(Boolean).join('、');
       this.sql.exec('INSERT INTO codes(c,id) VALUES(?,?)', code, id);
-      this.put('orders/' + id, { id, table: '', branch: BR[b], mode: M, name, phone, date: d, slot: slotOf(t), time: t, adult: eat ? adult : 0, kid: eat ? kid : 0, source: '網路訂位', sets: [], adds, note, ...(go ? { addr, ute, tax, carr, paid: '還沒收', dfee: '' } : {}), stay: 0, left: '', wait: false, pend: true, web: true, created: Date.now() });
-      this.ctx.waitUntil(this.notify(u.origin));
+      this.put('orders/' + id, { id, table: '', branch: BR[b], mode: M, name, phone, date: d, slot: slotOf(t), time: t, adult: eat ? adult : 0, kid: eat ? kid : 0, source: wl ? '網路候補' : '網路訂位', sets: [], adds, note, ...(go ? { addr, ute, tax, carr, paid: '還沒收', dfee: '' } : {}), stay: 0, left: '', wait: wl, pend: !wl, web: true, ...(wl ? { wl: true } : {}), created: Date.now() });
+      const O = this.get('orders/' + id);
+      this.ctx.waitUntil(this.tell(u.origin, `新${wl ? '候補' : eat ? '訂位' : M}：${name}${eat ? ` ${n} 位` : ''}`, when(O) + (wl ? '，目前客滿' : '，等您確認'), id));
       return J({ code });
     }
-    if (p === 'menu' && !post) return J({ items: this.col('menu').map(e => ({ cat: String(e.cat), name: String(e.name), price: +e.price || 0, hidden: !!e.hidden })), out: [0, 1].map(b => this.get('take/out' + b)?.list || []) });
+    if (p === 'menu' && !post) return J({ items: this.col('menu').map(e => ({ cat: String(e.cat), name: String(e.name), price: +e.price || 0, hidden: !!e.hidden })), out: [0, 1].map(b => this.get('take/out' + b)?.list || []), off: (this.get('take/web')?.list || []).filter(x => /\|休$/.test(x)).map(x => x.slice(0, 12)) });
     if (p === 'my') {
       const c = post ? B.c : u.searchParams.get('c'), r = /^[\w-]{10,40}$/.test(c || '') && this.all('SELECT id FROM codes WHERE c=?', c)[0], o = r && this.get('orders/' + r.id);
       if (!r) return err('找不到這筆訂位', 404);
       if (!o) return J({ state: 'gone' });
-      if (post && B.cancel && !o.cancel) { if (o.date < now().day) return err('這一筆已經過了'); if (o.mode !== '內用' && !o.pend) return err('店家已經確認，要取消請直接聯絡店家', 409); o.cancel = true; o.gc = true; this.put('orders/' + r.id, o); }
-      return J({ state: o.gc ? 'mine' : o.cancel ? 'no' : o.pend ? 'wait' : 'ok', branch: o.branch, date: o.date, time: o.time, adult: o.adult, kid: o.kid, name: o.name, note: o.note || '', mode: o.mode, addr: o.addr || '', fee: +o.dfee || 0, items: (o.adds || []).filter(a => a.name).map(a => ({ n: a.name, q: a.qty, p: +a.price || 0, sp: a.sp || '' })) });
+      if (post && B.cancel && !o.cancel) { if (o.date < now().day) return err('這一筆已經過了'); if (o.mode !== '內用' && !o.pend) return err('店家已經確認，要取消請直接聯絡店家', 409); const was = { ...o }; o.cancel = true; o.gc = true; this.put('orders/' + r.id, o); this.vacate(u.origin, was, o); if (was.mode === '內用' && !was.wait) this.ctx.waitUntil(this.tell(u.origin, `客人取消訂位：${o.name} ${(o.adult || 0) + (o.kid || 0)} 位`, when(o), 'c' + r.id)); }
+      return J({ state: o.gc ? 'mine' : o.cancel ? 'no' : o.wait ? 'list' : o.pend ? 'wait' : 'ok', branch: o.branch, date: o.date, time: o.time, adult: o.adult, kid: o.kid, name: o.name, note: o.note || '', mode: o.mode, addr: o.addr || '', fee: +o.dfee || 0, items: (o.adds || []).filter(a => a.name).map(a => ({ n: a.name, q: a.qty, p: +a.price || 0, sp: a.sp || '' })) });
+    }
+
+    if (p === 'ics' && !post) {
+      const c = u.searchParams.get('c'), r = /^[\w-]{10,40}$/.test(c || '') && this.all('SELECT id FROM codes WHERE c=?', c)[0], o = r && this.get('orders/' + r.id);
+      if (!o || o.cancel || o.wait || !okDay(o.date)) return err('找不到這筆訂位', 404);
+      const s = Date.parse(`${o.date}T${o.time}:00+08:00`), z = m => new Date(m).toISOString().replace(/[-:]|\.\d+/g, ''), eat = o.mode === '內用';
+      const L = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//taixiaohun//TW', 'BEGIN:VEVENT', 'UID:' + r.id + '@taixiaohun', 'DTSTAMP:' + z(Date.now()), 'DTSTART:' + z(s), 'DTEND:' + z(s + (eat ? 54e5 : 18e5)), `SUMMARY:泰銷魂${eat ? `用餐 ${(o.adult || 0) + (o.kid || 0)} 位` : o.mode}`, ...(o.mode === '外送' ? [] : ['LOCATION:泰銷魂 ' + o.branch]), 'BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:泰銷魂', 'TRIGGER:-PT2H', 'END:VALARM', 'END:VEVENT', 'END:VCALENDAR', ''];
+      return new Response(L.join('\r\n'), { headers: { 'content-type': 'text/calendar; charset=utf-8', 'content-disposition': 'inline; filename="taixiaohun.ics"', 'cache-control': 'no-store' } });
+    }
+    // 現場掃碼候位（店員當天打開才能登記）
+    if (p === 'q') {
+      const t0 = now(), Q = b => this.col('orders').filter(o => o.wait && !o.cancel && !o.wl && o.branch === BR[b] && o.date === t0.day).sort((a, b) => a.created - b.created);
+      const c = post ? B.c : u.searchParams.get('c');
+      if (c) {
+        const r = /^[\w-]{10,40}$/.test(c) && this.all('SELECT id FROM codes WHERE c=?', c)[0]; let o = r && this.get('orders/' + r.id); if (!o || !o.wq) return err('找不到這筆候位', 404);
+        if (post && B.cancel && o.wait && !o.cancel) { o = { ...o, cancel: true, gc: true }; this.put('orders/' + r.id, o); }
+        const L = Q(BR.indexOf(o.branch)), i = L.findIndex(x => x.id === r.id);
+        return J({ state: o.gc ? 'mine' : o.cancel ? 'no' : !o.wait ? 'in' : o.date < t0.day ? 'old' : o.call ? 'call' : 'wait', ahead: Math.max(0, i), branch: o.branch, name: o.name, n: (o.adult || 0) + (o.kid || 0) });
+      }
+      const b = +(post ? B.b : u.searchParams.get('b')); if (!BR[b]) return err('請重新掃描 QR');
+      const open = (this.get('take/wq')?.list || []).includes(`${b}|${t0.day}`), L = Q(b);
+      if (!post) return J({ open, branch: BR[b], n: L.length });
+      const key = one(B.key, 40).replace(/[^\w-]/g, ''), done = key && this.all('SELECT c FROM codes WHERE id=?', 'q' + key)[0]; if (done) return J({ code: done.c });
+      if (B.web) return J({ code: rnd(9) });
+      if (!open) return err('現在沒有開放候位，請直接找店員', 409);
+      const name = one(B.name, 20), phone = one(B.phone, 20), ph = phone.replace(/\D/g, ''), adult = Math.floor(+B.adult) || 0, kid = Math.floor(+B.kid) || 0;
+      if (!name) return err('請填姓名'); if (ph.length < 8 || ph.length > 15) return err('電話好像不對，請再看一下'); if (adult < 1 || kid < 0 || adult + kid > MAX) return err('請選人數');
+      if (L.some(o => String(o.phone).replace(/\D/g, '') === ph)) return err('這支電話已經在排隊了，要修改請找店員', 409);
+      if (L.length >= 60 || !this.limit('q:' + ip, 60, 3600)) return err('現在登記太多了，請直接找店員', 429); // 店內 Wi-Fi 大家同一個位址，放寬一點
+      const id = 'q' + (key || rnd(12)), code = rnd(16), s = t0.min < 960 ? '中午' : '晚上';
+      this.sql.exec('INSERT INTO codes(c,id) VALUES(?,?)', code, id);
+      this.put('orders/' + id, { id, table: '', branch: BR[b], mode: '內用', name, phone, date: t0.day, slot: s, time: '', adult, kid, source: '現場', sets: [], adds: [], note: one(B.note, 80), stay: 0, left: '', wait: true, wq: true, pend: false, created: Date.now() });
+      this.ctx.waitUntil(this.tell(u.origin, `現場候位：${name} ${adult + kid} 位`, `${BR[b].slice(0, 2)}店，目前 ${L.length + 1} 組在等`, id));
+      return J({ code });
     }
 
     // ---- 店員 ----
@@ -173,7 +225,7 @@ export class Store {
     }
     if (p === 'pending') {
       const L = this.col('orders').filter(o => o.pend && !o.cancel && o.date >= now().day).sort((a, b) => b.created - a.created), o = L[0];
-      return J({ n: L.length, last: o ? { id: o.id, name: o.name, branch: o.branch, mode: o.mode, date: o.date, time: o.time, size: (o.adult || 0) + (o.kid || 0), created: o.created } : null }, 200, await this.keep(q));
+      return J({ n: L.length, ev: JSON.parse(this.all("SELECT v FROM kv WHERE k='ev'")[0]?.v || '[]').filter(e => Date.now() - e.at < 12e4), last: o ? { id: o.id, name: o.name, branch: o.branch, mode: o.mode, date: o.date, time: o.time, size: (o.adult || 0) + (o.kid || 0), created: o.created } : null }, 200, await this.keep(q));
     }
     if (p === 'logout' && post) {
       if (B.all) this.sql.exec('DELETE FROM subs'); else this.sql.exec('DELETE FROM subs WHERE sid=?', await sha(this.sid(q)));
@@ -186,11 +238,12 @@ export class Store {
     }
     if (p === 'write' && post) {
       if (!PATH.test(B.path || '')) return err('路徑不對');
-      const ok = B.data && typeof B.data === 'object' && !Array.isArray(B.data);
+      const ok = B.data && typeof B.data === 'object' && !Array.isArray(B.data), od = B.path.startsWith('orders/'), was = od && this.get(B.path);
       if (B.op === 'delete') this.put(B.path, null);
       else if (B.op === 'set' && ok) this.put(B.path, B.data);
       else if (B.op === 'update' && ok) { const o = this.get(B.path); if (!o) return err('這筆資料已經不在了', 404); this.put(B.path, { ...o, ...B.data }); }
       else return err('格式不對');
+      if (was) this.vacate(u.origin, was, this.get(B.path));
       return J({ ok: 1 });
     }
     return err('沒有這個功能', 404);

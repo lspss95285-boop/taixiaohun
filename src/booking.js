@@ -8,7 +8,7 @@ const HOLIDAY = [['11:00', '12:30', '12:40', '13:00', '17:30', '19:00', '19:30']
 const HOL = ['2027-01-01'];
 export const NEWYEAR = ['2027-02-05', '2027-02-10']; // 過年用年菜預訂，這裡不收
 const DEF = ['A1=4 A2=4 A3=4 Y1=4 Y2=4 Y3=4 C1=8 C2=5 C3=8 O1=4 O2=4 O3=4 O4=5 O5=2 A1+Y1=9 Y2+C2=10 A3+Y3=9',
-  'O1=4 O2=4 O3=4 O4=2 O5=2 A1=2 A2=2 A3=2 A4=2 B1=2 B3=4 B5=4 B7=4 C1=6 C2=6 V1=8 A1+A2=4 A3+A4=4'];
+  'O1=4 O2=4 O3=4 O4=2 O5=2 A1=2 A2=2 B1=2 B3=4 B5=4 B7=4 C1=6 C2=6 V1=8 A1+A2=4'];
 const num = v => +String(v ?? '').replace(/[^\d]/g, '') || 0;
 export const mins = t => +t.slice(0, 2) * 60 + +t.slice(3);
 export const slotOf = t => (mins(t) < 960 ? '中午' : '晚上');

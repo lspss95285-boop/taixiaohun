@@ -50,6 +50,11 @@ export class Store {
       for (const [d, v, t, e] of CLOSE12) this.sql.exec('INSERT OR IGNORE INTO docs(path,data,at) VALUES(?,?,?)', 'close/0-2026-12-' + String(d).padStart(2, '0'), JSON.stringify({ rev: String(v), by: '', tr: t ? [{ n: '', a: String(t) }] : [], ex: e ? [{ n: '支出', a: String(e) }] : [], note: '' }), Date.now());
       this.sql.exec("INSERT INTO kv(k,v) VALUES('close12','1')");
     }
+    // 新竹平常沒有 A3、A4（過年才有），存過的桌號設定也拿掉一次
+    if (!this.all("SELECT 1 x FROM kv WHERE k='noA34'")[0]) {
+      const c = this.get('caps/b1'); if (c?.tb) this.sql.exec('UPDATE docs SET data=? WHERE path=?', JSON.stringify({ ...c, tb: String(c.tb).split(/\s+/).filter(x => !/^(A3|A4|A3\+A4)=/i.test(x)).join(' ') }), 'caps/b1');
+      this.sql.exec("INSERT INTO kv(k,v) VALUES('noA34','1')");
+    }
     this.P = {}; // 出單機最後一次來報到的時間和狀態
   }
   all(q, ...a) { return this.sql.exec(q, ...a).toArray(); }

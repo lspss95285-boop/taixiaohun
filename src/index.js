@@ -66,6 +66,13 @@ export class Store {
       for (const r of this.all("SELECT path,data FROM docs WHERE path LIKE 'menu/%' OR path LIKE 'sets/%' OR path LIKE 'take/out%'")) { let d = r.data; for (const [a, b] of H) d = d.split(JSON.stringify(a).slice(1, -1)).join(JSON.stringify(b).slice(1, -1)); if (d !== r.data) this.sql.exec('UPDATE docs SET data=? WHERE path=?', d, r.path); }
       this.sql.exec("INSERT INTO kv(k,v) VALUES('hot2','1')");
     }
+    // 海鮮改用「件」算：已經記下的單價、店裡改過的品項一起換算
+    if (!this.all("SELECT 1 x FROM kv WHERE k='sea1'")[0]) {
+      const F = { b4_0: [12, 275], b4_1: [12, 240], b4_2: [10, 135], b4_4: [6, 270] };
+      for (const r of this.all("SELECT path,data FROM docs WHERE path LIKE 'po/%'")) { const d = JSON.parse(r.data); let ch = 0; for (const i of d.items || []) { const f = F[i.id]; if (!f) continue; if (typeof i.p === 'number' && i.p > 0 && i.p < 1000) { i.p = Math.round(i.p * f[0]); ch = 1; } if (typeof i.w === 'number') { i.w = Math.round(i.w / f[0] * 1000) / 1000; ch = 1; } } if (ch) this.sql.exec('UPDATE docs SET data=? WHERE path=?', JSON.stringify(d), r.path); }
+      for (const [id, f] of Object.entries(F)) { const x = this.get('poi/' + id); if (!x) continue; const y = { ...x, bu: '件', f: 1, ...(Array.isArray(x.p) ? { p: x.p.map(v => v > 0 && v < 1000 ? Math.round(v * f[0]) : v) } : {}) }; this.sql.exec('UPDATE docs SET data=? WHERE path=?', JSON.stringify(y), 'poi/' + id); }
+      this.sql.exec("INSERT INTO kv(k,v) VALUES('sea1','1')");
+    }
     this.P = {}; // 出單機最後一次來報到的時間和狀態
   }
   all(q, ...a) { return this.sql.exec(q, ...a).toArray(); }

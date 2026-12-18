@@ -73,6 +73,14 @@ export class Store {
       for (const [id, f] of Object.entries(F)) { const x = this.get('poi/' + id); if (!x) continue; const y = { ...x, bu: '件', f: 1, ...(Array.isArray(x.p) ? { p: x.p.map(v => v > 0 && v < 1000 ? Math.round(v * f[0]) : v) } : {}) }; this.sql.exec('UPDATE docs SET data=? WHERE path=?', JSON.stringify(y), 'poi/' + id); }
       this.sql.exec("INSERT INTO kv(k,v) VALUES('sea1','1')");
     }
+    if (!this.all("SELECT 1 x FROM kv WHERE k='pr1'")[0]) {
+      // 照 2026帳務 的價格改叫貨單價：[id, 店(0竹北 1新竹), 舊價, 新價]；之前的單子保留舊價
+      const C = [['b8_1', 0, 550, 620], ['b10_17', 1, 330, 250], ['b10_35', 0, 230, 55], ['b10_64', 1, 250, 45], ['b10_69', 0, 0, 240], ['b10_70', 0, 0, 55], ['b10_71', 0, 0, 220]];
+      const BR = ['竹北嘉政店', '新竹三民店'];
+      for (const r of this.all("SELECT path,data FROM docs WHERE path LIKE 'po/%'")) { const d = JSON.parse(r.data); let ch = 0; for (const i of d.items || []) for (const [id, b, o] of C) if (i.id === id && d.b === BR[b] && i.p === undefined && o) { i.p = o; ch = 1; } if (ch) this.sql.exec('UPDATE docs SET data=? WHERE path=?', JSON.stringify(d), r.path); }
+      for (const [id, b, o, n] of C) { const x = this.get('poi/' + id); if (!x || !Array.isArray(x.p)) continue; const p = [...x.p]; if (p[b] === o) { p[b] = n; this.sql.exec('UPDATE docs SET data=? WHERE path=?', JSON.stringify({ ...x, p }), 'poi/' + id); } }
+      this.sql.exec("INSERT INTO kv(k,v) VALUES('pr1','1')");
+    }
     this.P = {}; // 出單機最後一次來報到的時間和狀態
   }
   all(q, ...a) { return this.sql.exec(q, ...a).toArray(); }

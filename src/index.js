@@ -1,4 +1,5 @@
 import { MENU } from './menu.js';
+import PODEC from './podec.js';
 import { readSlip } from './slip.js';
 import { outTimes, BR, MAX, slots, slotOf, now, okDay, mins, addDay, DAYS, NEWYEAR } from './booking.js';
 const J = (o, s = 200, h = {}) => new Response(JSON.stringify(o), { status: s, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', ...h } });
@@ -80,6 +81,13 @@ export class Store {
       for (const r of this.all("SELECT path,data FROM docs WHERE path LIKE 'po/%'")) { const d = JSON.parse(r.data); let ch = 0; for (const i of d.items || []) for (const [id, b, o] of C) if (i.id === id && d.b === BR[b] && i.p === undefined && o) { i.p = o; ch = 1; } if (ch) this.sql.exec('UPDATE docs SET data=? WHERE path=?', JSON.stringify(d), r.path); }
       for (const [id, b, o, n] of C) { const x = this.get('poi/' + id); if (!x || !Array.isArray(x.p)) continue; const p = [...x.p]; if (p[b] === o) { p[b] = n; this.sql.exec('UPDATE docs SET data=? WHERE path=?', JSON.stringify({ ...x, p }), 'poi/' + id); } }
       this.sql.exec("INSERT INTO kv(k,v) VALUES('pr1','1')");
+    }
+    if (!this.all("SELECT 1 x FROM kv WHERE k='dec1'")[0]) {
+      // 補登 12 月 LINE 群組的叫貨；同一間店同一天已經有的品項就不重複
+      const have = new Set();
+      for (const r of this.all("SELECT data FROM docs WHERE path LIKE 'po/%'")) { const d = JSON.parse(r.data); for (const i of d.items || []) have.add(d.b + '|' + i.id + '|' + (i.d || d.due || (i.o ? new Date(i.o + 8 * 36e5).toISOString().slice(0, 10) : ''))); }
+      for (const { id, ...h } of PODEC) { if (this.get('po/' + id)) continue; const items = h.items.filter(i => !have.has(h.b + '|' + i.id + '|' + i.d)); if (items.length) this.sql.exec('INSERT INTO docs(path,data,at) VALUES(?,?,?)', 'po/' + id, JSON.stringify({ ...h, items }), Date.now()); }
+      this.sql.exec("INSERT INTO kv(k,v) VALUES('dec1','1')");
     }
     this.P = {}; // 出單機最後一次來報到的時間和狀態
   }

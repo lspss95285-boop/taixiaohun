@@ -228,11 +228,11 @@ const tOut=k=>k!=='i'&&S.branch===OPT.branch[1]&&S.date&&isHol(S.date)?[...({o:[
 const timesNow=own=>{const k=mk(),m={o:'外帶',d:'外送',i:'內用'}[k];return[...new Set([...tOut(k),...(own&&S.time?[S.time]:[]),...(S.branch&&S.date?orders.filter(o=>o.id!==S.id&&o.mode===m&&o.branch===S.branch&&o.date===S.date&&o.time).map(o=>o.time):[])])].sort()};
 const TT=()=>{const L=timesNow(true);return{noon:['中午',L.filter(t=>t<'16:00')],eve:['晚上',L.filter(t=>t>='16:00')]}};
 const drawT=()=>{const M=TT(),o=mk()!=='i',k=mk()+M.noon[1]+'|'+M.eve[1];if(k===ttKey)return;ttKey=k;for(const n in TIMES){$(n).classList.toggle('t',!o);$(n).classList.toggle('tkr',o);$(n).hidden=$('s'+n).hidden=!M[n][1].length;$(n).innerHTML=M[n][1].map(t=>`<button data-t="${esc(t)}" aria-pressed="${S.time===t}">${esc(t)}</button>`).join('')}};
-const DISH={main:['打拋豬（辣）','九層塔炒肉','金茄豆腐','綠咖哩雞（辣）','瑪莎曼牛肉（辣）','金沙海鮮（辣）'],special:['泰式豬腳','火山排骨（辣）','蒜酥排骨','金沙軟殼蟹']};
+const DISH={main:['打拋豬（中辣）','九層塔炒肉','金茄豆腐','綠咖哩雞（中辣）','瑪莎曼牛肉（辣）','金沙海鮮（辣）'],special:['泰式豬腳','火山排骨（辣）','蒜酥排骨','金沙軟殼蟹']};
 // 套餐：BASE 是內建，資料庫 sets/* 可以蓋過或新增；訂單存下當時的內容和價格，之後改套餐不影響舊訂單
 // 時蔬：三種炒法，各自選空心菜或高麗菜
 const VGS=['蝦醬','黃豆','蒜香'].flatMap(a=>['空心菜','高麗菜'].map(b=>a+b)),vOld=n=>/^(蝦醬|黃豆|蒜香)時蔬$/.test(n);
-function mkDaily(){const V=VGS,EGG=['銷魂酥酥蛋','銷魂調皮蛋（辣）'],M=['打拋豬（辣）','九層塔炒肉','綠咖哩雞（辣）','金沙海鮮（辣）','綠咖哩牛（辣）','金茄豆腐'],CRAB=['黃咖哩軟殼蟹（辣）','金沙軟殼蟹'],PIG='泰式豬腳+200',FR=['炸物拼盤','孜孜串牛肉','嗲嗲串雞肉','金錢蝦餅+130','烤物拼盤+60'],COLD=['涼拌海鮮（辣）','銷魂生蝦（辣）'],COLD8=['涼拌海鮮（辣）','銷魂生蝦（8隻）（辣）'],SP4=['泰式酸辣海鮮湯（中）','火山排骨（辣）中份+400'],SP8=['泰式酸辣海鮮湯（大）','火山排骨（辣）大份+460'],FISH=['銷魂檸檬魚（辣）','炸魚+160'],SK=['孜孜串牛肉（4串）','嗲嗲串雞肉（4串）'];
+function mkDaily(){const V=VGS,EGG=['銷魂酥酥蛋','銷魂調皮蛋（辣）'],M=['打拋豬（中辣）','九層塔炒肉','綠咖哩雞（中辣）','金沙海鮮（辣）','綠咖哩牛（中辣）','金茄豆腐'],CRAB=['黃咖哩軟殼蟹（辣）','金沙軟殼蟹'],PIG='泰式豬腳+200',FR=['炸物拼盤','孜孜串牛肉','嗲嗲串雞肉','金錢蝦餅+130','烤物拼盤+60'],COLD=['涼拌海鮮（辣）','銷魂生蝦（辣）'],COLD8=['涼拌海鮮（辣）','銷魂生蝦（8隻）（辣）'],SP4=['泰式酸辣海鮮湯（中）','火山排骨（辣）中份+400'],SP8=['泰式酸辣海鮮湯（大）','火山排骨（辣）大份+460'],FISH=['銷魂檸檬魚（辣）','炸魚+160'],SK=['孜孜串牛肉（4串）','嗲嗲串雞肉（4串）'];
  const d=(id,name,price,n,fix,g)=>({id,name,price,dr:n,ic:n,big:false,at:+id.slice(1),fix:[...fix.map(n=>({n,q:1})),{n:'白飯',q:n}],g:g.map(([t,c,L],i)=>({k:KS[i],t,n:c,l:L.map(x=>x.split('+')[0]),up:L.filter(x=>x.includes('+')).map(x=>({n:x.split('+')[0],p:+x.split('+')[1]}))}))});
  const L=[d('d1','月底雙人套餐',1099,2,[],[['涼拌',1,EGG],['主食',2,M],['炸物／烤物',1,FR],['時蔬',1,V]]),
  d('d2','月底四人套餐',2499,4,['金錢蝦餅','烤物拼盤'],[['涼拌',1,EGG],['主食',2,M],['時蔬',1,V],['湯品',1,SP4],['特色魚',1,FISH]]),
@@ -249,14 +249,14 @@ const setsN=L=>{const m=new Map(SETS().map(d=>[d.id,[d.name,0]]));for(const o of
 const MENU={涼拌:[['銷魂生蝦',320],['涼拌海鮮（辣）',280],['銷魂酥酥蛋',180],['銷魂調皮蛋',180],['銷魂海鮮卷（限量）',320]],
 炸物:[['銷魂炸餛飩',200],['銷魂炸雞翅',200],['炸物拼盤',220],['金錢蝦餅',350]],
 烤物:[['孜孜串牛肉',260],['嗲嗲串雞肉',260],['香烤松阪豬',380],['烤物拼盤',320]],
-主菜:[['打拋豬（辣）',240],['九層塔炒肉',240],['泰北酸酸肉（辣）',260],['金茄豆腐',240],['綠咖哩雞（辣）',280],['綠咖哩牛（辣）',300],['銷魂酸辣雞（辣）',260],['醉仙牛',320],['金沙海鮮（辣）',260],['黃咖哩軟殼蟹',480],['金沙軟殼蟹',480],['蝦蝦粉絲煲',480],['瑪莎曼牛肉（辣）',380],['泰式豬腳',680],['火山排骨（辣）中份',680],['火山排骨（辣）大份',880],['蒜酥排骨',420]],
+主菜:[['打拋豬（中辣）',240],['九層塔炒肉',240],['泰北酸酸肉（辣）',260],['金茄豆腐',240],['綠咖哩雞（中辣）',280],['綠咖哩牛（中辣）',300],['銷魂酸辣雞（辣）',260],['醉仙牛',320],['金沙海鮮（辣）',260],['黃咖哩軟殼蟹',480],['金沙軟殼蟹',480],['蝦蝦粉絲煲',480],['瑪莎曼牛肉（辣）',380],['泰式豬腳',680],['火山排骨（辣）中份',680],['火山排骨（辣）大份',880],['蒜酥排骨',420]],
 時蔬:[['蝦醬空心菜',160],['蝦醬高麗菜',160],['黃豆空心菜',160],['黃豆高麗菜',160],['蒜香空心菜',160],['蒜香高麗菜',160]],
 魚湯:[['銷魂檸檬魚',420],['炸魚',580],['泰式酸辣海鮮湯（中）',280],['泰式酸辣海鮮湯（大）',420],['泰式酸辣椰奶海鮮湯（中）',300],['泰式酸辣椰奶海鮮湯（大）',440]],
 飯類:[['銷魂炒飯',220],['鳳梨炒飯（限量）',480],['白飯',20]],
 飲料:[['泰式奶茶',120],['泰逗',120],['泰式奶綠',120],['粉紅甜心',120],['雷蒙蘇打蝶豆花',120],['泰式檸檬紅茶',120],['冷泡茶（無糖）',120],['龍眼茶',120],['熱烏龍茶（無糖）',100],['椰子汁',100],['山竹汁',100],['羅望子汁',100],['維他豆奶',100],['可樂',80],['勝獅啤酒',100]],
 冰淇淋:[...['泰式奶茶','椰奶','優格','黑芝麻豆奶','森林莓果','擂擂好朋友','伯爵奶茶','百香果雪酪','酒香椰奶','萊姆葡萄','純綠開心果','酒香白松露榛果','海鹽花生','銷魂巧克力','很厲害巧克力（含酒）'].map(n=>['冰淇淋・'+n,n==='純綠開心果'?130:90])]};
 if(DAILY){const M={銷魂生蝦:'銷魂生蝦（辣）',銷魂調皮蛋:'銷魂調皮蛋（辣）','銷魂海鮮卷（限量）':'銷魂海鮮卷（辣）',醉仙牛:'醉仙牛（辣）',黃咖哩軟殼蟹:'黃咖哩軟殼蟹（辣）',銷魂檸檬魚:'銷魂檸檬魚（辣）','鳳梨炒飯（限量）':'鳳梨炒飯'};for(const c in MENU)for(const x of MENU[c])x[0]=M[x[0]]||x[0];MENU.主菜=MENU.主菜.filter(x=>x[0]!=='蒜酥排骨');MENU.炸物.push(['蒜酥排骨',420]);MENU.時蔬=['蝦醬','黃豆','蒜香'].flatMap(a=>['空心菜','高麗菜'].map(b=>[a+b,160]))}
-if(DAILY)MENU.餐盒=['打拋豬餐盒（辣）','綠咖哩雞餐盒（辣）','金沙海鮮餐盒（辣）','泰式銷魂炒飯餐盒','泰北酸酸肉餐盒（辣）','九層塔炒肉餐盒','金茄蝦仁豆腐餐盒'].map(n=>[n,150]);const CATS=()=>DAILY?['餐盒',...Object.keys(MENU).filter(c=>c!=='餐盒')]:Object.keys(MENU);
+if(DAILY)MENU.餐盒=['打拋豬餐盒（中辣）','綠咖哩雞餐盒（中辣）','金沙海鮮餐盒（辣）','泰式銷魂炒飯餐盒','泰北酸酸肉餐盒（辣）','九層塔炒肉餐盒','金茄蝦仁豆腐餐盒'].map(n=>[n,150]);const CATS=()=>DAILY?['餐盒',...Object.keys(MENU).filter(c=>c!=='餐盒')]:Object.keys(MENU);
 let cat='涼拌',edits={},editing=false,old=null,mbusy=false;
 const mid=(c,n)=>'m'+[...c+n].map(x=>x.codePointAt(0).toString(16)).join('');
 const items=c=>{const L=MENU[c].map(([n,p])=>({n,p,h:false}));for(const e of Object.values(edits).filter(e=>e.cat===c&&!(DAILY&&/^(蝦醬|黃豆|蒜香)時蔬$/.test(e.name))).sort((a,b)=>a.at-b.at)){const x=L.find(i=>i.n===e.name);if(x){x.p=num(e.price);x.h=!!e.hidden}else L.push({n:String(e.name),p:num(e.price),h:!!e.hidden})}return L};
@@ -282,7 +282,7 @@ const missing=o=>{const m=[];for(const[k,l]of[['branch','分店'],['mode',OPT.mo
  if(!(DAILY&&o.mode==='內用')&&!o.sets.some(s=>s.pk)&&!o.adds.some(a=>a.name))m.push('餐點');o.adds.forEach(a=>{if(a.name&&!num(a.price))m.push(a.name+'的單價')});return m};
 const dayName=d=>DAYS.find(x=>x[1]===d)?.[0]||'',dShow=d=>d?`${+d.slice(5,7)}/${+d.slice(8)}（${'日一二三四五六'[new Date(d+'T00:00').getDay()]}）${(n=>DAILY&&n[0]==='週'?'':n)(dayName(d))}`:'日期未定';
 const SPICE=['不辣','小辣','中辣','大辣'],TRIO='泰式鮮味三拼';
-const sd=(n,l)=>l?n.replace('（辣）','')+'・'+l:n,setD=s=>[...(s.sp?.[TRIO]?[TRIO]:[]),...pkd(s)];
+const sd=(n,l)=>l?n.replace(/（中?辣）/,'')+'・'+l:n,setD=s=>[...(s.sp?.[TRIO]?[TRIO]:[]),...pkd(s)];
 const drN=(s,k='dr')=>Object.values(s[k]||{}).reduce((a,q)=>a+q,0),drT=(s,k='dr')=>Object.entries(s[k]||{}).map(([n,q])=>n+'×'+q).join('、');
 const noSp=n=>true||n==='白飯'||/餐盒/.test(n)||DAILY&&items('餐盒').some(x=>x.n===n)||String(n).startsWith('冰淇淋・')||MENU.飲料.some(x=>x[0]===n);
 const spSel=(at,v,n)=>`<select ${at} aria-label="${esc(n)} 辣度" class="${v?'on':''}"><option value="">正常辣度</option>${SPICE.map(x=>`<option${x===v?' selected':''}>${x}</option>`).join('')}</select>`;

@@ -60,6 +60,12 @@ export class Store {
       for (const [k, list] of [['times', ['11:20','11:40','12:00','12:20','12:40','13:00','13:20','17:50','18:10','18:30','18:50','19:10','19:30','19:50','20:10','20:30']], ['deliv', ['11:30','11:50','12:10','12:30','12:50','13:10','13:30','18:00','18:20','18:40','19:00','19:20','19:40','20:00','20:20']]]) this.sql.exec('INSERT INTO docs(path,data,at) VALUES(?,?,?) ON CONFLICT(path) DO UPDATE SET data=excluded.data, at=excluded.at', 'take/' + k, JSON.stringify({ list }), Date.now());
       this.sql.exec("INSERT INTO kv(k,v) VALUES('t20','1')");
     }
+    // 打拋豬、綠咖哩改叫（中辣）：菜單修改、套餐、售完清單一起改名
+    if (!this.all("SELECT 1 x FROM kv WHERE k='hot2'")[0]) {
+      const H = [['打拋豬（辣）', '打拋豬（中辣）'], ['打拋豬餐盒（辣）', '打拋豬餐盒（中辣）'], ['綠咖哩雞（辣）', '綠咖哩雞（中辣）'], ['綠咖哩牛（辣）', '綠咖哩牛（中辣）'], ['綠咖哩雞餐盒（辣）', '綠咖哩雞餐盒（中辣）']];
+      for (const r of this.all("SELECT path,data FROM docs WHERE path LIKE 'menu/%' OR path LIKE 'sets/%' OR path LIKE 'take/out%'")) { let d = r.data; for (const [a, b] of H) d = d.split(JSON.stringify(a).slice(1, -1)).join(JSON.stringify(b).slice(1, -1)); if (d !== r.data) this.sql.exec('UPDATE docs SET data=? WHERE path=?', d, r.path); }
+      this.sql.exec("INSERT INTO kv(k,v) VALUES('hot2','1')");
+    }
     this.P = {}; // 出單機最後一次來報到的時間和狀態
   }
   all(q, ...a) { return this.sql.exec(q, ...a).toArray(); }

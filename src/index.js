@@ -89,6 +89,12 @@ export class Store {
       for (const { id, ...h } of PODEC) { if (this.get('po/' + id)) continue; const items = h.items.filter(i => !have.has(h.b + '|' + i.id + '|' + i.d)); if (items.length) this.sql.exec('INSERT INTO docs(path,data,at) VALUES(?,?,?)', 'po/' + id, JSON.stringify({ ...h, items }), Date.now()); }
       this.sql.exec("INSERT INTO kv(k,v) VALUES('dec1','1')");
     }
+    if (!this.all("SELECT 1 x FROM kv WHERE k='slip1'")[0]) {
+      // 照傳芳 12/5、12/11、12/12、12/13 的單子補重量（金額跟單子一樣）
+      const W = { line1204z: { b13_2: 2.385 }, line1210z: { b13_2: 1.34 }, line1211z: { b0_2: 11.894, 'xd_豬里肌': 2.096 }, line1212z: { b0_2: 12.87 } };
+      for (const [id, M] of Object.entries(W)) { const d = this.get('po/' + id); if (!d) continue; for (const i of d.items) { const w = M[i.id]; if (w === undefined || i.w !== undefined) continue; i.w = w; if (i.id === 'xd_豬里肌' && i.p === undefined) i.p = 135; } this.sql.exec('UPDATE docs SET data=? WHERE path=?', JSON.stringify(d), 'po/' + id); }
+      this.sql.exec("INSERT INTO kv(k,v) VALUES('slip1','1')");
+    }
     this.P = {}; // 出單機最後一次來報到的時間和狀態
   }
   all(q, ...a) { return this.sql.exec(q, ...a).toArray(); }

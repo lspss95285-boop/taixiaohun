@@ -224,7 +224,7 @@ export class Store {
     if (p.startsWith('cp/')) return this.cloud(q, u, p.slice(3));
     if (post || p === 'ws') { const o = q.headers.get('origin'); if (o && new URL(o).host !== u.host) return err('不允許', 403); }
     let B = {};
-    if (post) { if (!/application\/json/.test(q.headers.get('content-type') || '')) return err('格式不對', 415); const t = await q.text(); if (t.length > (p === 'read' ? 4e6 : 4e5)) return err('資料太大', 413); try { B = JSON.parse(t) || {}; } catch { return err('格式不對'); } }
+    if (post) { if (!/application\/json/.test(q.headers.get('content-type') || '')) return err('格式不對', 415); const t = await q.text(); if (t.length > (p === 'read' || p === 'readtr' ? 4e6 : 4e5)) return err('資料太大', 413); try { B = JSON.parse(t) || {}; } catch { return err('格式不對'); } }
 
     // ---- 客人 ----
     if (p === 'slots' && !post) {

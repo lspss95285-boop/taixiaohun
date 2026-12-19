@@ -84,7 +84,7 @@ function clsUI(){if(tab!=='C')return;if(!cD)cD=cDay();if(!cS)cLoad();const s=cS;
  $('close').innerHTML=`<div class="in" style="padding-top:16px"><div class="seg two">${OPT.branch.map(b=>`<button data-c="b" data-v="${esc(b)}" aria-pressed="${b===cB}">${esc(b)}</button>`).join('')}</div>
  <div class="cdt"><button data-c="dd" data-v="-1" aria-label="前一天">‹</button><label>${cDt(cD)}<small id="c_st"></small><input id="c_d" type="date" aria-label="結帳日期" value="${cD}" max="${today()}"></label><button data-c="dd" data-v="1" aria-label="後一天"${cD>=today()?' disabled':''}>›</button></div>
  <div class="chero" id="c_out" aria-live="polite"></div>
- <div class="ccd"><div class="crw"><label for="c_rev">iCHEF 現金</label><input class="v" id="c_rev" data-s="rev" inputmode="numeric" value="${esc(s.rev)}" placeholder="0"></div><div class="crw"><label for="c_tr">轉帳總共</label><input class="v" id="c_tr" data-r="tr" data-i="0" data-f="a" inputmode="numeric" value="${esc(s.tr[0].a)}" placeholder="0"></div></div>
+ <div class="ccd"><div class="crw"><label for="c_rev">iCHEF 現金</label><input class="v" id="c_rev" data-s="rev" inputmode="numeric" value="${esc(s.rev)}" placeholder="0"></div><div class="crw"><label for="c_tr">轉帳總共</label><input class="v" id="c_tr" data-r="tr" data-i="0" data-f="a" inputmode="numeric" value="${esc(s.tr[0].a)}" placeholder="0"><button class="ccam" data-c="trp" aria-label="拍轉帳單自動加">拍照</button><input id="c_trf" type="file" accept="image/*" multiple hidden></div></div><div id="c_trq">${cTrH()}</div>
  <div class="ccd"><h3>支出<span id="c_ex"></span></h3>${s.ex.map(cRow).join('')}<button class="cadd" data-c="add" data-k="ex">＋ 再一筆</button></div>
  <div class="ccd"><div class="crw"><label for="c_note">月結單</label><input class="s" id="c_note" data-s="note" maxlength="120" value="${esc(s.note)}" placeholder="帶回給老闆的，例如 瓦斯×1"></div><div class="crw"><label for="c_by">結帳人</label><input class="s" id="c_by" data-s="by" maxlength="20" value="${esc(s.by||'')}" placeholder="誰結帳"></div></div>
  <div class="ccd"><h3>傳給老闆</h3><p class="cmsg" id="c_tx"></p><div class="csd"><button class="go" data-c="send">存檔並傳給老闆</button><div class="m3"><button data-c="save">只存檔</button><button data-c="copy">複製文字</button></div></div></div>
@@ -104,6 +104,22 @@ $('close').onclick=async e=>{const t=e.target.closest('tr[data-d]');if(t){cD=t.d
  if(a==='copy')return toast(await cCopy()?'已複製，可以貼到 LINE':'這個裝置不允許複製');if(a==='save')return await cSave()&&toast('已存檔');
  if(a==='send'){if(!num(cS.rev))return toast('先填 iCHEF 現金');const p=cSave();if(navigator.share){try{await navigator.share({text:cTxt()});if(await p)toast('已存檔')}catch(x){if(await p&&x?.name!=='AbortError')toast('已存檔，但打不開分享，請按「複製文字」');else if(await p)toast('已存檔，還沒傳出去')}}else{const ok=await cCopy();if(await p)toast(ok?'已存檔，文字已複製，可以貼給老闆':'已存檔')}}};
 $('tabC').onclick=()=>{const d=cDay();if(!cDirty&&cD!==d){cD=d;cS=null}show('C')};
+
+// ---- 拍手寫的轉帳單，自動把金額加起來 ----
+var cTQ=[];
+document.head.insertAdjacentHTML('beforeend','<style>.ccam{flex:none;border:1px solid var(--edge)!important;border-radius:10px;padding:6px 10px;font-size:15px;color:var(--red);min-height:40px}.ctq h4{margin:0;padding:10px 16px 2px;font-size:15px;color:var(--mute);font-weight:500;border-top:1px solid var(--edge)}.ctq .crw{min-height:48px}.ctq .crw label{color:var(--mute);font-size:15px;flex:1;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}.ctq input.v{flex:0 0 96px;min-height:46px}.ctq .csd{display:grid;grid-template-columns:1fr auto;gap:8px;padding-top:12px}.ctq .csd button{min-height:52px}</style>');
+const cTrT=()=>cTQ.reduce((n,q)=>n+(q.rows||[]).reduce((m,r)=>m+num(r.a),0),0);
+function cTrH(){if(!cTQ.length)return'';const wt=cTQ.filter(q=>q.s==='wait').length;
+ return`<div class="ccd ctq"><h3>${wt?`讀取中，還有 ${wt} 張`:'轉帳單，請看一下對不對'}<span>${cF(cTrT())}</span></h3>${cTQ.map((q,i)=>`<h4>${esc(q.title||'第 '+(i+1)+' 張')}${q.s==='ok'?`・${q.rows.length} 筆`:''}</h4>${q.s==='wait'?'<p class="hint" style="padding:0 16px 10px">讀取中…</p>':q.s==='err'?`<p class="hint" style="padding:0 16px 10px">${esc(q.e)}</p>`:q.rows.map((r,j)=>`<div class="crw cex"><label>${esc([r.tb,r.acct&&'後五碼 '+r.acct].filter(Boolean).join('・')||'第 '+(j+1)+' 筆')}</label><input class="v" data-tq="${i}" data-tj="${j}" inputmode="numeric" value="${esc(r.a)}" placeholder="0" aria-label="金額"><button data-c="trrm" data-i="${i}" data-j="${j}" aria-label="刪除這筆">✕</button></div>`).join('')}`).join('')}<div class="csd"><button class="go" data-c="trfill"${wt||!cTrT()?' disabled':''}>填進轉帳總共</button><button data-c="trclr">取消</button></div></div>`}
+const cTrU=()=>{const e=$('c_trq');if(e)e.innerHTML=cTrH()};
+async function cTrRead(q){try{const j=await SITE.post('readtr',{img:q.img},75000);q.s='ok';q.title=j.title||'';q.rows=(j.rows||[]).map(r=>({a:r.a===null?'':String(r.a),tb:r.tb||'',acct:r.acct||''}))}catch(x){q.s='err';q.e=x.status?x.message:'沒有傳成功，請檢查網路'}q.img='';cTrU()}
+$('close').addEventListener('change',async e=>{if(e.target.id!=='c_trf')return;const F=[...e.target.files];e.target.value='';for(const f of F){let img;try{img=await moShr(f)}catch{toast('有一張照片打不開');continue}const q={img,s:'wait'};cTQ.push(q);cTrU();cTrRead(q)}});
+$('close').addEventListener('input',e=>{const d=e.target.dataset;if(d.tq===undefined)return;const r=cTQ[+d.tq]?.rows?.[+d.tj];if(!r)return;r.a=e.target.value;const h=document.querySelector('.ctq h3 span');if(h)h.textContent=cF(cTrT())});
+$('close').addEventListener('click',e=>{const b=e.target.closest('[data-c]');if(!b)return;const a=b.dataset.c;
+ if(a==='trp')return $('c_trf').click();
+ if(a==='trrm'){cTQ[+b.dataset.i]?.rows.splice(+b.dataset.j,1);return cTrU()}
+ if(a==='trclr'){cTQ=[];return cTrU()}
+ if(a==='trfill'){const t=cTrT(),had=num(cS.tr[0].a);cS.tr=[{n:'',a:String(t)}];cS.trd=cTQ.flatMap(q=>(q.rows||[]).filter(r=>num(r.a)).map(r=>({t:q.title||'',a:num(r.a),tb:r.tb,acct:r.acct})));cTQ=[];cKeep();clsUI();toast(had&&had!==t?`轉帳總共改成 ${cF(t)}（原本 ${cF(had)}）`:`轉帳總共 ${cF(t)}`)}});
 
 
 // ---- 月結單：一張單子一筆，照原本 Excel 的欄位 ----

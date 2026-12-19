@@ -1,6 +1,6 @@
 import { MENU } from './menu.js';
 import PODEC from './podec.js';
-import { readSlip } from './slip.js';
+import { readSlip, readTr } from './slip.js';
 import { outTimes, BR, MAX, slots, slotOf, now, okDay, mins, addDay, DAYS, NEWYEAR } from './booking.js';
 const J = (o, s = 200, h = {}) => new Response(JSON.stringify(o), { status: s, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', ...h } });
 const err = (m, s = 400) => J({ error: m }, s);
@@ -395,6 +395,11 @@ export class Store {
       const m = /^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/=]+)$/.exec(String(B.img || '')); if (!m) return err('照片格式不對');
       if (!this.limit('read', 300, 86400)) return err('今天讀太多張了，請用手打或明天再傳', 429);
       const x = await readSlip(this.env, m[1], m[2]); return x.e ? err(x.e, x.s || 502) : J(x);
+    }
+    if (p === 'readtr' && post) {
+      const m = /^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/=]+)$/.exec(String(B.img || '')); if (!m) return err('照片格式不對');
+      if (!this.limit('read', 300, 86400)) return err('今天讀太多張了，請用手打或明天再傳', 429);
+      const x = await readTr(this.env, m[1], m[2]); return x.e ? err(x.e, x.s || 502) : J(x);
     }
     if (p === 'write' && post) {
       if (!PATH.test(B.path || '') || !LEDGER(B.path)) return err('路徑不對');

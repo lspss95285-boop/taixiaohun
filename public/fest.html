@@ -1,0 +1,14 @@
+<!DOCTYPE html>
+<html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>泰銷魂節日預訂</title>
+<style>body{margin:0;font:17px/1.6 system-ui,sans-serif;color:#1d2a3a;background:#f3f6fa}p{max-width:480px;margin:40vh auto 0;padding:0 24px;text-align:center}</style></head>
+<body><p id="m">打開中…</p>
+<script>
+(async()=>{const id=new URLSearchParams(location.search).get('e')||'',e=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+ try{const[a,b]=await Promise.all([fetch('/api/fest?e='+encodeURIComponent(id),{cache:'no-store'}),fetch('/fest-tpl.html',{cache:'no-store'})]);
+  if(!a.ok){document.getElementById('m').textContent=a.status===404?'這個預訂已經結束或還沒開放，請用 LINE 問店家':'打不開，請稍後再試';return}
+  const c=await a.json();let t=await b.text();const dd=c.days.map(([,d])=>`${+d.slice(5,7)}/${+d.slice(8)}`);
+  const rep=(x,y)=>{if(t.indexOf(x)<0)throw new Error(x);t=t.split(x).join(y)};
+  rep('/*NY*/null',JSON.stringify(c).replace(/</g,'\\u003c'));rep('<!--TITLE-->',e('泰銷魂 '+c.name+'預訂'));rep('<!--NAME-->',e(c.name));rep('<!--DAYS-->',e(dd.length>1?dd[0]+'–'+dd[dd.length-1]:dd[0]||''));
+  rep('<!--RULE-->',`<div id="rule" hidden><h2>${e(c.name)}訂位規則</h2><ul>${c.rule.map(x=>'<li>'+e(x)+'</li>').join('')}</ul></div>`);
+  document.open();document.write(t);document.close()}catch(x){document.getElementById('m').textContent='打不開，請稍後再試'}})();
+</script></body></html>

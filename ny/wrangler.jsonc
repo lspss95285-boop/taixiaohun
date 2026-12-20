@@ -1,0 +1,11 @@
+{
+  // 泰銷魂 2027 年菜專用網站。跟平常的訂位網站分開，資料也分開
+  "name": "taixiaohun-ny",
+  "main": "src/index.js",
+  "keep_vars": true,
+  "compatibility_date": "2026-06-01",
+  "assets": { "directory": "./public", "binding": "ASSETS", "run_worker_first": ["/", "/index.html", "/api/*", "/ny", "/ny/", "/nystaff", "/nystaff/"] },
+  "ai": { "binding": "AI" },
+  "durable_objects": { "bindings": [{ "name": "STORE", "class_name": "Store" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Store"] }]
+}

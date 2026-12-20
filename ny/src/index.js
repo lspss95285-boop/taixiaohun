@@ -113,6 +113,21 @@ export class Store {
     }
     this.P = {}; // 出單機最後一次來報到的時間和狀態
   }
+  // 年菜網站第一次開：放進過年的桌號、時間、售完、冰淇淋口味和限量（之後店員可以自己改）
+  nySeed() {
+    if (this.all("SELECT 1 x FROM kv WHERE k='nyset'")[0]) return;
+    const S = (p, d) => { if (!this.get(p)) this.sql.exec('INSERT OR REPLACE INTO docs(path,data,at) VALUES(?,?,?)', p, JSON.stringify(d), Date.now()); };
+    S('caps/b1', { tb: 'O1=4 O2=4 O3=4 O4=2 O5=2 A1=2 A2=2 A3=2 A4=2 B1=2 B3=4 B5=4 B7=4 C1=6 C2=6 V1=8 A1+A2=4 A3+A4=4', dur: 90 });
+    S('take/dine', { list: ['11:00', '11:30', '12:00', '12:30', '12:40', '13:00', '17:30', '17:45', '18:00', '19:00', '19:15', '19:30'] });
+    S('take/times', { list: ['17:00'] });
+    S('take/out0', { list: ['泰式檸檬紅茶', '雷蒙蘇打蝶豆花', '龍眼茶', '冰淇淋・很厲害巧克力（含酒）', '冰淇淋・銷魂巧克力', '冰淇淋・海鹽花生'] });
+    S('take/out1', { list: ['雷蒙蘇打蝶豆花', '泰式檸檬紅茶', '龍眼茶'] });
+    S('take/ice0', { list: ['純綠開心果', '優格'], more: [] });
+    S('take/ice1', { list: ['優格', '純綠開心果'], more: [] });
+    S('limits/b1_all_706b5c7163929aa8ff0863db7b974e2d4efdff09', { n: 10 }); S('pins/p706b5c7163929aa8ff0863db7b974e2d4efdff09', { name: '火山排骨（換算中份）', on: true });
+    S('limits/b1_all_7a7a5fc383dc', { n: 5 }); S('pins/p7a7a5fc383dc', { name: '空心菜', on: true });
+    this.sql.exec("INSERT INTO kv(k,v) VALUES('nyset','1')");
+  }
   all(q, ...a) { return this.sql.exec(q, ...a).toArray(); }
   get(p) { const r = this.all('SELECT data FROM docs WHERE path=?', p)[0]; return r ? JSON.parse(r.data) : null; }
   col(c) { return this.all('SELECT path,data FROM docs WHERE path>=? AND path<?', c + '/', c + '0').map(r => ({ ...JSON.parse(r.data), id: r.path.slice(c.length + 1) })); }
@@ -234,7 +249,7 @@ export class Store {
     const t = n0(); L.forEach((x, i) => this.sql.exec("INSERT INTO prn(id,p,at,t,png,n,err) VALUES(?,?,?,?,?,0,'')", t.toString(36) + i + rnd(4).replace(/[-_]/g, 'x'), x.p, t, one(x.t, 60), x.png));
     return J({ ok: 1 });
   }
-  async fetch(q) { try { return await this.route(q); } catch (e) { console.error(e); return err('系統忙碌中，請再試一次', 500); } }
+  async fetch(q) { try { this.nySeed(); return await this.route(q); } catch (e) { console.error(e); return err('系統忙碌中，請再試一次', 500); } }
   async route(q) {
     const u = new URL(q.url), p = u.pathname.slice(5), ip = q.headers.get('cf-connecting-ip') || 'local', post = q.method === 'POST';
     if (p.startsWith('cp/')) return this.cloud(q, u, p.slice(3));

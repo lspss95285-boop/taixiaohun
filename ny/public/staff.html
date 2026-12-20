@@ -644,7 +644,7 @@ const holC=()=>({w:caps.hol?.w?caps.hol.w.map(Number):[0,6],x:(caps.hol?.x||[]).
 const cap=()=>DAILY?{}:caps['b'+OPT.branch.indexOf(S.branch)]||{};
 const DEF={b0:'A1=4 A2=4 A3=4 Y1=4 Y2=4 Y3=4 C1=8 C2=5 C3=8 O1=4 O2=4 O3=4 O4=5 O5=2 A1+Y1=9 Y2+C2=10 A3+Y3=9',
 b1:'O1=4 O2=4 O3=4 O4=2 O5=2 A1=2 A2=2 '+(DAILY?'':'A3=2 A4=2 ')+'B1=2 B3=4 B5=4 B7=4 C1=6 C2=6 V1=8 A1+A2=4'+(DAILY?'':' A3+A4=4')};
-const LAY={b0:'A1 Y1 C1 O1 A2 Y2 C2 O2 A3 Y3 C3 O3 - - O5 O4'.split(' '),b1:'O1 O2 O3 - O4 O5 - B1 A1 A2 - B3 - - C1 B5 V1 - C2 B7'.split(' ')};
+const LAY={b0:'A1 Y1 C1 O1 A2 Y2 C2 O2 A3 Y3 C3 O3 - - O5 O4'.split(' '),b1:'O1 O2 O3 - O4 O5 - B1 A1 A2 - B3 A3 A4 C1 B5 V1 - C2 B7'.split(' ')};
 const RND={b0:['C1','C3'],b1:['C1','C2','V1']},isR=(b,t)=>!!RND['b'+OPT.branch.indexOf(b)]?.includes(t);
 const base=t=>t.replace(/拆$/,'');
 const toks=t=>[...new Set(String(t||'').toUpperCase().split(/[+＋、,，\s]+/).filter(Boolean))];

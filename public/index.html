@@ -94,7 +94,7 @@ const ch=()=>S.mode==='內用'&&S.chair&&S.chair!=='不用',MI={內用:'🍚',�
 const paid=()=>!!NY&&!!BANK[S.branch]&&/^\d{5}$/.test(S.l5);
 const text=()=>{const L=list(),B=[[NY?(NY.tt||'🧨 泰銷魂年菜'):'🌶 泰銷魂'+(dine()?'訂位':'訂單'),`${MI[S.mode]} ${S.mode}｜${S.branch}`,`📅 ${md()} ${S.time}`],
  [`👤 ${one(S.name)}`,`📞 ${one(S.phone)}`,S.mode==='內用'?`👥 大人 ${S.adult} 位${S.kid?`、小孩 ${S.kid} 位`:''}`:'',ch()?`🪑 兒童座椅 ${S.chair}`:'',S.mode==='外送'?`📍 ${one(S.addr)}`:''],
- ...(NY?S.sets.map((x,i)=>[`🍱 第 ${i+1} 套：${SD(x).name}`,...setL(x).map(([k,v])=>`　${k}：${v}`),drN(x)?`　飲料：${Object.entries(x.dr).map(([n,q])=>n+'×'+q).join('、')}`:'']):[]),
+ ...(NY?S.sets.map((x,i)=>[`🍱 第 ${i+1} 套：${SD(x).name}`,...SD(x).g.map(g=>`　${g.t}：${pk(x,g)}`),drN(x)?`　飲料：${Object.entries(x.dr).map(([n,q])=>n+'×'+q).join('、')}`:'']):[]),
  [...L.map(([n,q])=>`・${n} × ${q}${spicy(n)&&S.sp[n]?'｜'+S.sp[n]:''}`),S.want&&!dine()?'⭐ 想了解套餐':'',hasM()?`💰 共 ${qT()}，${nt(sum()+fee())}${fee()?`（含服務費 ${fee()}）`:''}`:''],
  [S.mode!=='內用'&&S.ute?'🥢 '+S.ute:'',S.tax&&!dine()?'🧾 統編 '+S.tax:'',S.carr&&!dine()?'📱 載具 '+S.carr:'',S.note.trim()?'📝 '+one(S.note):'']];
  if(NY)B.push([paid()?`💳 已匯款 ${nt(sum()+fee())}，後五碼 ${S.l5}`:`💳 還沒匯款，全額 ${nt(sum()+fee())}，完成才保留訂位`]);

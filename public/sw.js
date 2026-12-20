@@ -13,4 +13,5 @@ addEventListener('push', e => e.waitUntil((async () => {
   if (E.length) { for (const e of E.reverse()) await registration.showNotification(e.title, { body: e.body, tag: e.tag, ...I }); return; }
   await registration.showNotification(t, { body: b, tag, icon: '/icon-192.png', badge: '/icon-192.png' });
 })()));
-addEventListener('notificationclick', e => { e.notification.close(); e.waitUntil((async () => { for (const c of await clients.matchAll({ type: 'window', includeUncontrolled: true })) if (new URL(c.url).pathname.startsWith('/staff')) { c.postMessage('orders'); return c.focus(); } return clients.openWindow('/staff#orders'); })()); });
+// 年菜的單（編號 n 開頭）打開年菜登記表
+addEventListener('notificationclick', e => { e.notification.close(); const P = /^n/.test(e.notification.tag || '') ? '/nystaff' : '/staff'; e.waitUntil((async () => { for (const c of await clients.matchAll({ type: 'window', includeUncontrolled: true })) if (new URL(c.url).pathname.startsWith(P)) { c.postMessage('orders'); return c.focus(); } return clients.openWindow(P + '#orders'); })()); });

@@ -33,6 +33,8 @@ export default {
         .replace('<h1>泰銷魂</h1><p>內用訂位、外帶、外送都可以</p>','<h1>泰銷魂<br>年菜預訂</h1><p>除夕到初五，內用外帶都可以訂</p>').replace(/<title>[^<]*<\/title>/, '<title>泰銷魂 2027 年菜預訂</title>').replace(/(property="og:title" content=")[^"]*/, '$1泰銷魂 2027 年菜預訂').replace(/(property="og:description" content=")[^"]*/, '$1除夕到初五，內用、外帶年菜預訂');
       return new Response(h, { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' } });
     }
+    // 年菜專用的店員頁：同一個店員頁，只看年菜訂單
+    if (pn === '/nystaff' || pn === '/nystaff/') return env.ASSETS.fetch(new Request(new URL('/staff', q.url), q));
     if (!pn.startsWith('/api/')) return env.ASSETS.fetch(q);
     return env.STORE.get(env.STORE.idFromName('main')).fetch(q);
   }

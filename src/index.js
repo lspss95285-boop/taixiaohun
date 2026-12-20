@@ -1,4 +1,5 @@
 import { MENU } from './menu.js';
+import { NYC, nyOrder } from './ny.js';
 import PODEC from './podec.js';
 import { readSlip, readTr } from './slip.js';
 import { outTimes, BR, MAX, slots, slotOf, now, okDay, mins, addDay, DAYS, NEWYEAR } from './booking.js';
@@ -24,7 +25,15 @@ const PATH = /^[a-z]{2,8}\/[A-Za-z0-9_\-]{1,200}$/;
 
 export default {
   async fetch(q, env) {
-    if (!new URL(q.url).pathname.startsWith('/api/')) return env.ASSETS.fetch(q);
+    const pn = new URL(q.url).pathname;
+    // 年菜預訂頁：用一般訂位頁，放進年菜的套餐、菜單和時間
+    if (pn === '/ny' || pn === '/ny/') {
+      const r = await env.ASSETS.fetch(new Request(new URL('/', q.url), q)); if (!r.ok) return r;
+      const h = (await r.text()).replace('const NY=/*NY*/null;', () => 'const NY=' + JSON.stringify(NYC).replace(/</g, '\\u003c') + ';')
+        .replace('<h1>泰銷魂</h1><p>內用訂位、外帶、外送都可以</p>','<h1>泰銷魂<br>年菜預訂</h1><p>除夕到初五，內用外帶都可以訂</p>').replace(/<title>[^<]*<\/title>/, '<title>泰銷魂 2027 年菜預訂</title>').replace(/(property="og:title" content=")[^"]*/, '$1泰銷魂 2027 年菜預訂').replace(/(property="og:description" content=")[^"]*/, '$1除夕到初五，內用、外帶年菜預訂');
+      return new Response(h, { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' } });
+    }
+    if (!pn.startsWith('/api/')) return env.ASSETS.fetch(q);
     return env.STORE.get(env.STORE.idFromName('main')).fetch(q);
   }
 };
@@ -277,13 +286,35 @@ export class Store {
       this.ctx.waitUntil(this.tell(u.origin, `新${wl ? '候補' : eat ? '訂位' : M}：${name}${eat ? ` ${n} 位` : ''}`, when(O) + (wl ? '，目前客滿' : '，等您確認'), id));
       return J({ code });
     }
+    if (p === 'ny' && post) {
+      if (B.web) return J({ code: rnd(9) }); // 機器人填的隱藏欄位
+      const key = one(B.key, 40), done = key && this.all('SELECT c FROM codes WHERE id=?', 'n' + key.replace(/[^\w-]/g, ''))[0]; if (done) return J({ code: done.c });
+      const b = +B.b, R = nyOrder(B, BR[b] ? this.get('take/out' + b)?.list || [] : []); if (R.error) return err(R.error, R.sold ? 409 : 400);
+      const name = one(B.name, 20), phone = one(B.phone, 20), ph = phone.replace(/\D/g, '');
+      if (!name) return err('請填姓名'); if (ph.length < 8 || ph.length > 15) return err('電話好像不對，請再看一下');
+      if (!B.agree) return err('請先勾選看過訂位規則');
+      const ute = ['需要餐具', '不用餐具'].includes(B.ute) ? B.ute : ''; if (R.M === '外帶' && !ute) return err('請選要不要餐具');
+      const l5 = /^\d{5}$/.test(B.l5 || '') ? B.l5 : '', tax = R.M === '外帶' && /^\d{8}$/.test(B.tax || '') ? B.tax : '', carr = R.M === '外帶' && /^\/[0-9A-Z.+-]{7}$/.test(B.carr || '') ? B.carr : '';
+      if (!this.limit('ny:' + ip, 10, 3600)) return err('送出太多次了，請稍後再試，或用 LINE 跟店家說', 429);
+      const mine = this.col('orders').filter(o => o.ny && o.web && !o.cancel && String(o.phone).replace(/\D/g, '') === ph);
+      if (mine.some(o => o.date === R.d && o.time === R.t)) return err('這支電話這個時間已經訂過了，要修改請用 LINE 跟店家說', 409);
+      if (R.M === '外帶') { const hd = o => (o.sets || []).reduce((a, x) => a + (x.def?.dr || 0), 0), used = this.col('orders').filter(o => !o.cancel && o.mode === '外帶' && o.branch === R.br && o.date === R.d && o.time === R.t).reduce((a, o) => a + hd(o), 0), me = R.sets.reduce((a, x) => a + x.def.dr, 0); if (used + me > 32) return err(`這天 17:00 的外帶已經接滿了${used < 32 ? `（只剩 ${32 - used} 人份）` : ''}，請用 LINE 跟店家問其他時間`, 409); }
+      if (mine.length >= 5) return err('這支電話已經有 5 筆年菜訂單，要再訂請用 LINE 跟店家說', 409);
+      const id = 'n' + (key.replace(/[^\w-]/g, '') || rnd(12)), code = rnd(16);
+      const note = [one(B.note, 150), tax ? '統編 ' + tax : '', carr ? '載具 ' + carr : ''].filter(Boolean).join('、');
+      this.sql.exec('INSERT INTO codes(c,id) VALUES(?,?)', code, id);
+      this.put('orders/' + id, { id, table: '', branch: R.br, mode: R.M, name, phone, date: R.d, slot: slotOf(R.t), time: R.t, adult: R.adult, kid: R.kid, source: '網路年菜', sets: R.sets, adds: R.adds, note, ute, tax, carr, deposit: '', last5: l5, stay: 0, left: '', wait: false, pend: true, web: true, ny: true, created: Date.now() });
+      const O = this.get('orders/' + id);
+      this.ctx.waitUntil(this.tell(u.origin, `新年菜${R.M === '內用' ? '訂位' : '外帶'}：${name}${R.M === '內用' ? ` ${R.adult + R.kid} 位` : ''}`, when(O) + `，NT$ ${R.tot.toLocaleString('en-US')}${l5 ? '，後五碼 ' + l5 : '，還沒匯款'}`, id));
+      return J({ code });
+    }
     if (p === 'menu' && !post) return J({ items: this.col('menu').map(e => ({ cat: String(e.cat), name: String(e.name), price: +e.price || 0, hidden: !!e.hidden })), out: [0, 1].map(b => this.get('take/out' + b)?.list || []), ot: { 外帶: this.get('take/times')?.list || [], 外送: this.get('take/deliv')?.list || [] }, hx: (this.get('caps/hol')?.x || []).map(String), off: (this.get('take/web')?.list || []).filter(x => /\|休$/.test(x)).map(x => x.slice(0, 12)) });
     if (p === 'my') {
       const c = post ? B.c : u.searchParams.get('c'), r = /^[\w-]{10,40}$/.test(c || '') && this.all('SELECT id FROM codes WHERE c=?', c)[0], o = r && this.get('orders/' + r.id);
       if (!r) return err('找不到這筆訂位', 404);
       if (!o) return J({ state: 'gone' });
       if (post && B.cancel && !o.cancel) { if (o.date < now().day) return err('這一筆已經過了'); if (o.mode !== '內用' && !o.pend) return err('店家已經確認，要取消請直接聯絡店家', 409); const was = { ...o }; o.cancel = true; o.gc = true; this.put('orders/' + r.id, o); this.vacate(u.origin, was, o); if (was.mode === '內用' && !was.wait) this.ctx.waitUntil(this.tell(u.origin, `客人取消訂位：${o.name} ${(o.adult || 0) + (o.kid || 0)} 位`, when(o), 'c' + r.id)); }
-      return J({ state: o.gc || o.cancel && !o.rej && !o.wait ? 'mine' : o.cancel ? 'no' : o.wait ? 'list' : o.pend ? 'wait' : 'ok', branch: o.branch, date: o.date, time: o.time, adult: o.adult, kid: o.kid, name: o.name, note: o.note || '', mode: o.mode, addr: o.addr || '', fee: +o.dfee || 0, items: (o.adds || []).filter(a => a.name).map(a => ({ n: a.name, q: a.qty, p: +a.price || 0, sp: a.sp || '' })) });
+      return J({ state: o.gc || o.cancel && !o.rej && !o.wait ? 'mine' : o.cancel ? 'no' : o.wait ? 'list' : o.pend ? 'wait' : 'ok', branch: o.branch, date: o.date, time: o.time, adult: o.adult, kid: o.kid, name: o.name, note: o.note || '', mode: o.mode, addr: o.addr || '', fee: +o.dfee || 0, items: [...(o.ny ? (o.sets || []).filter(s => s.pk && s.def).map(s => ({ n: s.def.name + '：' + (s.def.g || []).flatMap(g => s[g.k] || []).join('、'), q: 1, p: s.def.price + (s.def.g || []).reduce((a, g) => a + (s[g.k] || []).reduce((b, n) => b + ((g.up || []).find(x => x.n === n)?.p || 0), 0), 0), sp: '' })) : []), ...(o.adds || []).filter(a => a.name).map(a => ({ n: a.name, q: a.qty, p: +a.price || 0, sp: a.sp || '' })), ...(o.ny && o.mode === '內用' ? [{ n: '服務費 10%', q: 1, p: Math.round([...(o.sets || []).filter(s => s.def).map(s => s.def.price + (s.def.g || []).reduce((a, g) => a + (s[g.k] || []).reduce((b, n) => b + ((g.up || []).find(x => x.n === n)?.p || 0), 0), 0)), ...(o.adds || []).map(a => a.qty * (+a.price || 0))].reduce((a, b) => a + b, 0) * 0.1), sp: '' }] : [])], ny: !!o.ny, l5: o.last5 || '' });
     }
 
     if (p === 'ics' && !post) {

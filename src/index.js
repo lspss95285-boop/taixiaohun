@@ -21,7 +21,7 @@ const CLOSE12 = [[1,36501,11536,16623],[2,24306,6454,3549],[3,34784,20614,0],[4,
 // 帳本用專屬連結打開，這裡只放連結鑰匙的雜湊
 const BOOK = '1b02f63b2a0dd6f714f712d5cfc78ff4ddfbd5836548fe47ea040877bfd16dbd';
 // 帳本的資料：只給帳本登入的人，店員頁拿不到也改不了
-const LEDGER = p => /^(close|slip)\//.test(p), BOOKP = p => LEDGER(p) || /^fest\//.test(p), BKEEP = 180 * 86400, bck = (c, a = BKEEP) => ({ 'set-cookie': `bid=${c}; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=${a}` });
+const LEDGER = p => /^(close|slip)\//.test(p), BKEEP = 180 * 86400, bck = (c, a = BKEEP) => ({ 'set-cookie': `bid=${c}; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=${a}` });
 const PATH = /^[a-z]{2,8}\/[A-Za-z0-9_\-]{1,200}$/;
 
 export default {
@@ -116,7 +116,7 @@ export class Store {
     if (d) this.sql.exec('INSERT INTO docs(path,data,at) VALUES(?,?,?) ON CONFLICT(path) DO UPDATE SET data=excluded.data, at=excluded.at', p, JSON.stringify(d), Date.now());
     else this.sql.exec('DELETE FROM docs WHERE path=?', p);
     const m = JSON.stringify({ path: p, data: d || null });
-    for (const w of p.startsWith('prn/') ? this.ctx.getWebSockets() : (/^fest\//.test(p) ? this.ctx.getWebSockets() : this.ctx.getWebSockets(LEDGER(p) ? 'book' : 'staff'))) try { w.send(m); } catch {}
+    for (const w of p.startsWith('prn/') ? this.ctx.getWebSockets() : this.ctx.getWebSockets(LEDGER(p) ? 'book' : 'staff')) try { w.send(m); } catch {}
   }
   // 同一個來源在一段時間內最多幾次
   limit(k, n, sec) {
@@ -374,7 +374,7 @@ export class Store {
       return new Response(null, { status: 101, webSocket: a });
     }
     if (p === 'write' && post) {
-      if (!PATH.test(B.path || '') || BOOKP(B.path)) return err('路徑不對');
+      if (!PATH.test(B.path || '') || LEDGER(B.path)) return err('路徑不對');
       const ok = B.data && typeof B.data === 'object' && !Array.isArray(B.data), od = B.path.startsWith('orders/'), was = od && this.get(B.path);
       if (B.op === 'delete') this.put(B.path, null);
       else if (B.op === 'set' && ok) this.put(B.path, was?.pr ? { ...B.data, pr: was.pr, prAt: was.prAt } : B.data); // 出過的單不會因為修改而忘記
@@ -402,7 +402,7 @@ export class Store {
     if (p === 'ws') {
       if (q.headers.get('upgrade') !== 'websocket') return err('需要 websocket', 426);
       const { 0: a, 1: s } = new WebSocketPair(); this.ctx.acceptWebSocket(s, ['book']);
-      s.send(JSON.stringify({ all: Object.fromEntries(this.all('SELECT path,data FROM docs').filter(r => BOOKP(r.path) || r.path === 'prn/on').map(r => [r.path, JSON.parse(r.data)])) }));
+      s.send(JSON.stringify({ all: Object.fromEntries(this.all('SELECT path,data FROM docs').filter(r => LEDGER(r.path) || r.path === 'prn/on').map(r => [r.path, JSON.parse(r.data)])) }));
       return new Response(null, { status: 101, webSocket: a });
     }
     if (p === 'read' && post) {
@@ -416,7 +416,7 @@ export class Store {
       const x = await readTr(this.env, m[1], m[2]); return x.e ? err(x.e, x.s || 502) : J(x);
     }
     if (p === 'write' && post) {
-      if (!PATH.test(B.path || '') || !BOOKP(B.path)) return err('路徑不對');
+      if (!PATH.test(B.path || '') || !LEDGER(B.path)) return err('路徑不對');
       if (B.op === 'delete') this.put(B.path, null); else if (B.op === 'set' && B.data && typeof B.data === 'object' && !Array.isArray(B.data)) this.put(B.path, B.data); else return err('格式不對');
       return J({ ok: 1 });
     }

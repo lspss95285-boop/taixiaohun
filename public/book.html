@@ -17,7 +17,7 @@ h1,h2,h3,p{margin:0}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 
 header{background:#26405f;color:#fff;padding:18px 0 0}h1{font-size:24px;line-height:1.15;font-weight:900}
-nav{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;margin-top:14px}nav button{border:0;border-radius:10px 10px 0 0;background:#1b304a;color:#fff;font-size:18px;font-weight:700;min-height:52px}nav button[aria-pressed=true]{background:var(--bg);color:var(--red)}
+nav{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:14px}nav button{border:0;border-radius:10px 10px 0 0;background:#1b304a;color:#fff;font-size:18px;font-weight:700;min-height:52px}nav button[aria-pressed=true]{background:var(--bg);color:var(--red)}
 .hint{color:var(--mute);font-size:14px}.seg{display:grid;gap:4px;padding:4px;border-radius:12px;background:var(--strip)}.seg.two{grid-template-columns:1fr 1fr}.seg button{border:0;background:none;min-height:44px;border-radius:9px}
 #toast{position:fixed;left:16px;right:16px;bottom:32px;max-width:480px;margin:auto;background:#2c405e;color:#fff;border-radius:10px;padding:12px 16px;text-align:center;z-index:6}#toast button{min-height:40px;margin-left:12px;padding:4px 16px;background:#f0d48a;border:0;color:#141a26;font-weight:700}
 main{padding-bottom:48px}
@@ -52,8 +52,8 @@ window.SITE={post};
 conn();
 }</script>
 
-<header><div class="in"><h1>泰銷魂帳本</h1><nav><button id="tabC" aria-pressed="true">結帳</button><button id="tabY" aria-pressed="false">月結單</button><button id="tabF" aria-pressed="false">節日套餐</button></nav></div></header>
-<main><section id="close"></section><section id="month" hidden></section><section id="fest" hidden></section></main>
+<header><div class="in"><h1>泰銷魂帳本</h1><nav><button id="tabC" aria-pressed="true">結帳</button><button id="tabY" aria-pressed="false">月結單</button></nav></div></header>
+<main><section id="close"></section><section id="month" hidden></section></main>
 <div id="toast" role="status" hidden></div>
 <script>
 {
@@ -68,7 +68,7 @@ const nowt=()=>{const d=new Date;return hm(d.getHours()*60+d.getMinutes())},toda
 const dShow=d=>`${+d.slice(5,7)}/${+d.slice(8)}（${'日一二三四五六'[new Date(d+'T00:00').getDay()]}）`;
 const xlZip=F=>{const E=new TextEncoder,T=Array.from({length:256},(_,n)=>{for(let k=0;k<8;k++)n=n&1?0xedb88320^n>>>1:n>>>1;return n>>>0}),crc=b=>{let c=~0;for(const x of b)c=T[(c^x)&255]^c>>>8;return~c>>>0},P=[],D=[];let off=0;const h=(n,f)=>{const b=new Uint8Array(n),v=new DataView(b.buffer);f(v);return b};for(const[n,t,w]of F){const N=E.encode(n),b=w?w.raw:E.encode(t),c=w?w.crc:crc(b),us=w?w.us:b.length,mt=w?w.m:0,hd=h(30,v=>{v.setUint32(0,0x04034b50,true);v.setUint16(4,20,true);v.setUint16(6,0x800,true);v.setUint16(8,mt,true);v.setUint16(12,33,true);v.setUint32(14,c,true);v.setUint32(18,b.length,true);v.setUint32(22,us,true);v.setUint16(26,N.length,true)});P.push(hd,N,b);D.push(h(46,v=>{v.setUint32(0,0x02014b50,true);v.setUint16(4,20,true);v.setUint16(6,20,true);v.setUint16(8,0x800,true);v.setUint16(10,mt,true);v.setUint16(14,33,true);v.setUint32(16,c,true);v.setUint32(20,b.length,true);v.setUint32(24,us,true);v.setUint16(28,N.length,true);v.setUint32(42,off,true)}),N);off+=30+N.length+b.length}const dl=D.reduce((a,b)=>a+b.length,0),end=h(22,v=>{v.setUint32(0,0x06054b50,true);v.setUint16(8,F.length,true);v.setUint16(10,F.length,true);v.setUint32(12,dl,true);v.setUint32(16,off,true)}),A=[...P,...D,end],o=new Uint8Array(A.reduce((a,b)=>a+b.length,0));let i=0;for(const b of A){o.set(b,i);i+=b.length}return o};
 const bi=b=>OPT.branch.indexOf(b);
-function show(t){tab=t;for(const[k,i]of[['C','close'],['Y','month'],['F','fest']]){press($('tab'+k),k===t);$(i).hidden=k!==t}t==='C'?clsUI():t==='F'?festUI():moUI()}
+function show(t){tab=t;for(const[k,i]of[['C','close'],['Y','month']]){press($('tab'+k),k===t);$(i).hidden=k!==t}t==='C'?clsUI():moUI()}
 
 // ---- 每天結帳 ----
 var CL={},cB=OPT.branch[0],cD='',cS=null,cDirty=false,cMon=false,cAsk=false;try{const b=localStorage.getItem('tai-cb');if(OPT.branch.includes(b))cB=b}catch{}
@@ -190,61 +190,11 @@ $('month').addEventListener('click',e=>{const t=e.target.closest('td[data-c]');i
  if(a==='b'){moB=v;moQ.forEach(q=>q.b=bi(v));try{localStorage.setItem('tai-mb',v)}catch{}return moUI()}if(a==='c'){moC=v;moS=false;moR();return $('m_a').focus()}if(a==='d'){const d=new Date(moD+'T12:00');d.setDate(d.getDate()+ +v);moD=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');return moR()}if(a==='r')return moDel(v);if(a==='x')return moDl();if(a==='t'){const h=$('m_t').hidden=!$('m_t').hidden;b.setAttribute('aria-expanded',!h);if(!h)$('m_tx').focus();return}if(a==='ts')return moTs();if(a==='p'){$('m_p').value='';return $('m_p').click()}if(a==='qx'){moQ.splice(+v,1);return moQU()}if(a==='qr'){const q=moQ[v];q.s='wait';q.go=0;moQU();return moPump()}if(a==='qa')return moQA();if(a==='z'){const z=document.createElement('button');z.className='mqz';z.setAttribute('aria-label','關閉照片');z.innerHTML=`<img src="${moQ[v].img}" alt="單子照片">`;z.onclick=()=>z.remove();document.body.append(z)}});
 $('tabY').onclick=()=>show('Y');
 
-// ---- 節日限定（母親節、父親節、過年、其他）：老闆自己設定套餐和規定 ----
-var FE={},fEd=null,fId='',fDel=false;
-const FDEF=[{"name": "2 人套餐", "price": 1980, "dr": 2, "fix": ["泰式鮮味三拼", "金錢蝦餅", "海鮮炒時蔬", "芥菜雞湯"], "g": [{"t": "人氣主食", "n": 1, "l": ["打拋豬（辣）", "九層塔炒肉", "金茄豆腐", "綠咖哩雞（辣）", "瑪莎曼牛肉（辣）", "金沙海鮮（辣）"]}]}, {"name": "4 人套餐", "price": 3800, "dr": 4, "fix": ["泰式鮮味三拼", "金錢蝦餅", "海鮮炒時蔬", "銷魂炸魚", "芥菜雞湯"], "g": [{"t": "人氣主食", "n": 2, "l": ["打拋豬（辣）", "九層塔炒肉", "金茄豆腐", "綠咖哩雞（辣）", "瑪莎曼牛肉（辣）", "金沙海鮮（辣）"]}, {"t": "特色菜", "n": 1, "l": ["泰式豬腳", "火山排骨（辣）", "蒜酥排骨", "金沙軟殼蟹"]}]}, {"name": "8 人套餐", "price": 7200, "dr": 8, "fix": ["泰式鮮味三拼", "金錢蝦餅（大）", "海鮮炒時蔬", "銷魂炸魚", "芥菜雞湯"], "g": [{"t": "人氣主食", "n": 3, "l": ["打拋豬（辣）", "九層塔炒肉", "金茄豆腐", "綠咖哩雞（辣）", "瑪莎曼牛肉（辣）", "金沙海鮮（辣）"]}, {"t": "特色菜", "n": 2, "l": ["泰式豬腳", "火山排骨（辣）", "蒜酥排骨", "金沙軟殼蟹"]}]}],FK={mom:'母親節',dad:'父親節',ny:'過年',x:'其他'};
-document.head.insertAdjacentHTML('beforeend','<style>#fest button{background:var(--card);border:1px solid var(--edge);border-radius:12px;min-height:48px;font-size:16px}#fest button.go{background:var(--fill);color:#fff;border:0;font-weight:700}#fest .cadd{border:0;border-top:1px solid var(--edge);border-radius:0;background:none}#fest .fg{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:6px 16px 16px}#fest .fh{padding:14px 16px 4px;font-weight:700;font-size:18px}#fest .fd{padding:0 16px 10px;color:var(--mute);font-size:15px}#fest textarea{display:block;width:calc(100% - 32px);margin:0 16px 14px;border:1px solid var(--edge);border-radius:12px;padding:10px 12px;font:inherit;font-size:16px;line-height:1.55;resize:vertical;background:#fbfcfe}#fest .ft{padding:10px 16px 6px;font-size:15px;color:var(--mute)}#fest .fs{border-top:6px solid var(--strip)}#fest .fgp{margin:0 12px 12px;border:1px solid var(--edge);border-radius:14px}#fest .fgp textarea{margin:0 12px 12px;width:calc(100% - 24px)}#fest .fx{flex:none;width:auto!important;padding:0 12px;min-height:40px!important;color:var(--mute)}#fest .ftg[aria-pressed=true]{background:var(--fill);color:#fff;border-color:var(--fill)}#fest .fb{display:block;border:0!important;background:none!important;color:var(--red);font-size:17px;padding:14px 0;min-height:0}</style>');
-const fPad=n=>String(n).padStart(2,'0'),fW='日一二三四五六',fOk=d=>/^\d{4}-\d\d-\d\d$/.test(d||'');
-function fDays(e){const y=+e.year;if(e.kind==='mom'&&y>2000){const w=new Date(Date.UTC(y,4,1)).getUTCDay(),s=1+(7-w)%7+7;return[`${y}-05-${fPad(s-1)}`,`${y}-05-${fPad(s)}`]}if(e.kind==='dad'&&y>2000)return[`${y}-08-08`];const L=[];if(!fOk(e.from)||!fOk(e.to)||e.from>e.to)return L;for(let d=e.from;d<=e.to&&L.length<31;){L.push(d);const x=new Date(d+'T12:00:00Z');x.setUTCDate(x.getUTCDate()+1);d=x.toISOString().slice(0,10)}return L}
-const fDs=e=>{const L=fDays(e);return L.length?L.map(d=>`${+d.slice(5,7)}/${+d.slice(8)}（${fW[new Date(d+'T12:00:00Z').getUTCDay()]}）`).join('、'):'還沒選日期'};
-const fRule=n=>`點餐方式只有${n}限定套餐：雙人、四人、八人套餐為主\n扣除套餐的人頭數，剩下的人每人需點一道 $120 以上的餐點\n單點的人每人加 $20 白飯錢，整桌一起無限續飯\n5 歲以下小孩不算人頭\n用餐時間為一個半小時\n${n}訂位人數較多，需收全額費用（內用含服務費）\n需選完菜色並匯款完成，才會保留訂位，感謝配合`;
-const fTxt=L=>(L||[]).join('\n'),fLn=v=>String(v||'').split('\n').map(x=>x.trim()).filter(Boolean);
-function fNew(k){const t=today(),y=+t.slice(0,4);let year=y;if(k==='mom'||k==='dad'){const e={kind:k,year:y},L=fDays(e);if(L[L.length-1]<t)year=y+1;const id=k+year;if(FE[id])return fOpen(id)}const name=FK[k]==='其他'?'':FK[k];fId=k==='mom'||k==='dad'?k+year:k+Date.now().toString(36);fEd={kind:k,name,year,from:'',to:'',on:false,rule:name?fRule(name):'',sets:FDEF.map(s=>({name:s.name,price:String(s.price),dr:String(s.dr),fix:fTxt(s.fix),g:s.g.map(g=>({t:g.t,n:String(g.n),l:fTxt(g.l)}))}))};fDel=false;festUI()}
-function fOpen(id){const e=FE[id];if(!e)return;fId=id;fDel=false;fEd={kind:e.kind,name:e.name||'',year:e.year||'',from:e.from||'',to:e.to||'',on:!!e.on,rule:e.rule||'',sets:(e.sets||[]).map(s=>({name:s.name||'',price:String(s.price??''),dr:String(s.dr??''),fix:fTxt(s.fix),g:(s.g||[]).map(g=>({t:g.t||'',n:String(g.n??1),l:fTxt(g.l)}))}))};festUI();scrollTo(0,0)}
-const fUrl=id=>location.origin+'/fest.html?e='+encodeURIComponent(id);
-function festUI(){if(tab!=='F')return;const el=$('fest');
- if(!fEd){const L=Object.entries(FE).map(([id,e])=>({id,e,d:fDays(e)})).sort((a,b)=>(b.d[0]||'').localeCompare(a.d[0]||''));
-  el.innerHTML=`<div class="in" style="padding-top:16px">${L.map(({id,e,d})=>`<div class="ccd"><div class="fh">${esc(e.year&&/mom|dad/.test(e.kind)?e.year+' ':'')}${esc(e.name||FK[e.kind])}</div><div class="fd">${fDs(e)}・${(e.sets||[]).length} 種套餐・${e.on?(d[d.length-1]<today()?'已經結束':'客人看得到'):'客人還看不到'}</div><div class="fg"><button data-f="ed" data-i="${esc(id)}">修改</button><button data-f="link" data-i="${esc(id)}"${e.on?'':' disabled'}>複製客人連結</button></div></div>`).join('')||'<p class="hint" style="margin:8px 0 16px">還沒有節日套餐。新增後，客人在一般訂位選到那幾天，會自動帶到節日預訂頁。</p>'}<div class="ccd"><h3>新增節日</h3><div class="fg">${Object.entries(FK).map(([k,n])=>`<button data-f="new" data-k="${k}">${n}</button>`).join('')}</div></div></div>`;return}
- const e=fEd,md=/mom|dad/.test(e.kind),inp=(p,v,ph,c='s',m='text')=>`<input class="${c}" data-p="${p}" value="${esc(v)}" placeholder="${ph}" ${m==='num'?'inputmode="numeric"':m==='date'?'type="date"':'maxlength="40"'} aria-label="${ph}">`;
- el.innerHTML=`<div class="in" style="padding-top:8px"><button class="fb" data-f="back">‹ 回節日列表</button>
- <div class="ccd"><div class="crw"><label>名稱</label>${inp('name',e.name,'例如 母親節')}</div>${md?`<div class="crw"><label>哪一年</label>${inp('year',e.year,'2027','v','num')}</div>`:`<div class="crw"><label>從</label>${inp('from',e.from,'','s','date')}</div><div class="crw"><label>到</label>${inp('to',e.to,'','s','date')}</div>`}<div class="fd" id="fdays" style="padding-top:8px">${e.kind==='mom'?'母親節和前一天星期六：':e.kind==='dad'?'8/8 當天：':''}${fDs(e)}</div></div>
- <div class="ccd"><h3>訂位規則</h3><p class="ft" style="padding-top:0">客人預訂時會看到，一行一條</p><textarea data-p="rule" rows="8">${esc(e.rule)}</textarea></div>
- ${e.sets.map((s,i)=>`<div class="ccd"><h3>套餐 ${i+1}<button class="fx" data-f="sdel" data-i="${i}">刪除</button></h3><div class="crw"><label>名稱</label>${inp(`sets.${i}.name`,s.name,'例如 2 人套餐')}</div><div class="crw"><label>價錢</label>${inp(`sets.${i}.price`,s.price,'0','v','num')}</div><div class="crw"><label>幾人份</label>${inp(`sets.${i}.dr`,s.dr,'2','v','num')}</div>
-  <p class="ft">固定的菜（一行一道）</p><textarea data-p="sets.${i}.fix" rows="4">${esc(s.fix)}</textarea>
-  ${s.g.map((g,j)=>`<div class="fgp"><div class="crw"><label>讓客人選</label>${inp(`sets.${i}.g.${j}.t`,g.t,'例如 主食')}<button class="fx" data-f="gdel" data-i="${i}" data-j="${j}">刪除</button></div><div class="crw"><label>選幾道</label>${inp(`sets.${i}.g.${j}.n`,g.n,'1','v','num')}</div><p class="ft" style="padding-top:0">可以選的菜（一行一道）</p><textarea data-p="sets.${i}.g.${j}.l" rows="5">${esc(g.l)}</textarea></div>`).join('')}
-  <button class="cadd" data-f="gadd" data-i="${i}">＋ 讓客人選的菜</button></div>`).join('')}
- <button class="go" data-f="sadd" style="width:100%;margin-bottom:14px;background:var(--card)!important;color:var(--red);border:1px solid var(--edge)">＋ 加一種套餐</button>
- <div class="ccd"><div class="crw"><label>客人看得到</label><span style="flex:1"></span><button class="ftg" data-f="on" aria-pressed="${e.on}" style="padding:0 18px">${e.on?'開放中':'先不開放'}</button></div></div>
- <button class="go" data-f="save" style="width:100%;min-height:56px">存檔</button>
- ${FE[fId]?`<button class="fb" data-f="del" style="margin:18px auto 0;color:${fDel?'var(--warn)':'var(--mute)'}">${fDel?'確定刪除？再按一次':'刪除這個節日'}</button>`:''}</div>`}
-function fSet(p,v){const k=p.split('.');let o=fEd;for(const x of k.slice(0,-1))o=o[x];o[k[k.length-1]]=v}
-$('fest').addEventListener('input',e=>{const p=e.target.dataset.p;if(!p||!fEd)return;fSet(p,e.target.value);if(/^(year|from|to)$/.test(p)){const d=$('fdays');if(d)d.textContent=(fEd.kind==='mom'?'母親節和前一天星期六：':fEd.kind==='dad'?'8/8 當天：':'')+fDs(fEd)}});
-$('fest').addEventListener('click',async e=>{const b=e.target.closest('[data-f]');if(!b)return;const a=b.dataset.f,i=+b.dataset.i,j=+b.dataset.j;
- if(a==='new')return fNew(b.dataset.k);if(a==='ed')return fOpen(b.dataset.i);
- if(a==='link'){const u=fUrl(b.dataset.i);try{await navigator.clipboard.writeText(u);toast('已複製，可以貼給客人')}catch{toast(u)}return}
- if(!fEd)return;
- if(a==='back'){fEd=null;return festUI()}
- if(a==='sdel'){fEd.sets.splice(i,1);return festUI()}
- if(a==='sadd'){fEd.sets.push({name:'',price:'',dr:'',fix:'',g:[{t:'主食',n:'1',l:''}]});return festUI()}
- if(a==='gadd'){fEd.sets[i].g.push({t:'',n:'1',l:''});return festUI()}
- if(a==='gdel'){fEd.sets[i].g.splice(j,1);return festUI()}
- if(a==='on'){fEd.on=!fEd.on;return festUI()}
- if(a==='del'){if(!fDel){fDel=true;return festUI()}try{await db.doc('fest/'+fId).delete();delete FE[fId];fEd=null;festUI();toast('已刪除')}catch{toast('沒有成功，請再試一次')}return}
- if(a==='save'){const x=fEd,L=fDays(x);if(!x.name.trim())return toast('請填名稱');if(!L.length)return toast(/mom|dad/.test(x.kind)?'請填哪一年':'請選從哪天到哪天');
-  const sets=x.sets.map(s=>({name:s.name.trim(),price:Math.round(num(s.price)),dr:Math.max(1,Math.round(num(s.dr)||1)),fix:fLn(s.fix),g:s.g.map(g=>({t:g.t.trim()||'選菜',n:Math.max(1,Math.round(num(g.n)||1)),l:fLn(g.l)})).filter(g=>g.l.length)})).filter(s=>s.name||s.price);
-  for(const[k,s]of sets.entries()){if(!s.name)return toast(`套餐 ${k+1} 還沒有名稱`);if(!s.price)return toast(`${s.name} 還沒有價錢`);const g=s.g.find(g=>g.l.length<g.n);if(g)return toast(`${s.name}的「${g.t}」要選 ${g.n} 道，但只有 ${g.l.length} 道可以選`)}
-  if(x.on&&!sets.length)return toast('至少要有一種套餐才能開放');
-  const v={kind:x.kind,name:x.name.trim(),year:/mom|dad/.test(x.kind)?+x.year:'',from:x.from,to:x.to,on:x.on,rule:x.rule.trim(),sets,at:Date.now()};
-  if(!db||state!=='ok')return toast('目前連不上，還沒存檔');
-  try{await db.doc('fest/'+fId).set(v);FE[fId]=v;toast(x.on?'已存檔，客人看得到了':'已存檔，客人還看不到')}catch{toast('沒有存成功，請再試一次')}}});
-
-$('tabF').onclick=()=>show('F');
 
 // ---- 帳本自己的部分 ----
 clsUI();
 (async()=>{DL=await claude.use('downloads');db=await claude.use('db');state='ok';
  db.collection('close').onSnapshot(s=>{CL=Object.fromEntries(s.docs.map(x=>[x.id,x.data()]));if(tab==='C'&&!cDirty&&!$('close').contains(document.activeElement)){cS=null;clsUI()}else if(tab!=='C'&&!cDirty)cS=null;moR()},()=>{});
- db.collection('fest').onSnapshot(s=>{FE=Object.fromEntries(s.docs.map(x=>[x.id,x.data()]));if(tab==='F'&&!fEd)festUI()},()=>{});
  db.collection('slip').onSnapshot(s=>{MO=Object.fromEntries(s.docs.map(x=>[x.id,x.data()]));moR()},()=>{});})();
 
 }

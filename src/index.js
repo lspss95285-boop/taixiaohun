@@ -1,6 +1,7 @@
 import { MENU } from './menu.js';
 import PODEC from './podec.js';
 import { festBrief, festLive, festCfg } from './fest.js';
+import FDEF from './festdef.js';
 import { readSlip, readTr } from './slip.js';
 import { outTimes, BR, MAX, slots, slotOf, now, okDay, mins, addDay, DAYS, NEWYEAR } from './booking.js';
 const J = (o, s = 200, h = {}) => new Response(JSON.stringify(o), { status: s, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', ...h } });
@@ -100,6 +101,11 @@ export class Store {
       // 竹北 12/1–12/17 營業額，從 LINE 記事本補登（已經有結帳的那天不動）
       for (const [d, rev, tr, ex] of [["2026-12-01", 36501, 11536, 16623], ["2026-12-02", 24306, 6454, 3549], ["2026-12-03", 34784, 20614, 0], ["2026-12-04", 69669, 21252, 3795], ["2026-12-05", 90807, 36092, 53930], ["2026-12-06", 112847, 52563, 1797], ["2026-12-07", 23978, 10234, 2960], ["2026-12-08", 18211, 1509, 2125], ["2026-12-09", 18178, 300, 0], ["2026-12-10", 18266, 11921, 3210], ["2026-12-11", 58423, 17575, 10845], ["2026-12-12", 101069, 31778, 5851], ["2026-12-13", 82242, 44226, 0], ["2026-12-14", 21768, 4625, 6360], ["2026-12-15", 40179, 14472, 5165], ["2026-12-16", 19573, 6284, 0], ["2026-12-17", 24814, 4336, 5490]]) { const k = 'close/0-' + d; if (this.get(k)) continue; this.sql.exec('INSERT INTO docs(path,data,at) VALUES(?,?,?)', k, JSON.stringify({ rev: String(rev), by: '', tr: tr ? [{ n: '', a: String(tr) }] : [], ex: ex ? [{ n: '支出', a: String(ex) }] : [], note: '', at: Date.now() }), Date.now()); }
       this.sql.exec("INSERT INTO kv(k,v) VALUES('cl12','1')");
+    }
+    if (!this.all("SELECT 1 x FROM kv WHERE k='fest1'")[0]) {
+      // 先幫老闆建好 2027 母親節（還不開放），套餐先用年菜的當範本
+      if (!this.get('fest/mom2027')) this.sql.exec('INSERT INTO docs(path,data,at) VALUES(?,?,?)', 'fest/mom2027', JSON.stringify({ kind: 'mom', name: '母親節', year: 2027, from: '', to: '', on: false, rule: '點餐方式只有母親節限定套餐：雙人、四人、八人套餐為主\n扣除套餐的人頭數，剩下的人每人需點一道 $120 以上的餐點\n單點的人每人加 $20 白飯錢，整桌一起無限續飯\n5 歲以下小孩不算人頭\n用餐時間為一個半小時\n母親節訂位人數較多，需收全額費用（內用含服務費）\n需選完菜色並匯款完成，才會保留訂位，感謝配合', sets: FDEF, at: Date.now() }), Date.now());
+      this.sql.exec("INSERT INTO kv(k,v) VALUES('fest1','1')");
     }
     this.P = {}; // 出單機最後一次來報到的時間和狀態
   }

@@ -1,4 +1,5 @@
 import { MENU } from './menu.js';
+import DSETS from './dsets.js';
 import PODEC from './podec.js';
 import { festBrief, festLive, festCfg } from './fest.js';
 import FDEF from './festdef.js';
@@ -268,7 +269,7 @@ export class Store {
       if (eat && (adult < 1 || kid < 0)) return err('請選大人人數');
       if (eat && n > MAX) return err(`${MAX + 1} 位以上請用 LINE 跟店家訂位`);
       const ph = phone.replace(/\D/g, ''); if (!name) return err('請填姓名'); if (ph.length < 8 || ph.length > 15) return err('電話好像不對，請再看一下');
-      const adds = [], food = eat ? null : this.food(b), addr = one(B.addr, 120), ute = ['需要餐具', '不用餐具'].includes(B.ute) ? B.ute : '', want = !eat && !!B.want;
+      const adds = [], sets = [], food = eat ? null : this.food(b), addr = one(B.addr, 120), ute = ['需要餐具', '不用餐具'].includes(B.ute) ? B.ute : '', want = !eat && !!B.want;
       // 時間滿了可以排候補
       const sl = eat ? this.free(b, d, n).times.find(x => x.t === t) : null, wl = !!(eat && B.wl && sl?.full);
       if ((this.get('take/web')?.list || []).includes(`${b}|${d}|休`)) return err('這天公休，請選其他日期', 409);
@@ -283,7 +284,20 @@ export class Store {
           if (!food.has(nm)) return err(`「${one(nm, 30)}」剛剛售完了，請換一樣`, 409);
           adds.push({ name: nm, price: String(food.get(nm)), qty, sp: '' });
         }
-        if (!adds.length && !want) return err('還沒點餐'); if (M === '外送' && !addr) return err('請填外送地址'); if (!ute) return err('請選要不要餐具');
+        const KS = ['main', 'special', 'g3', 'g4', 'g5', 'g6', 'g7', 'g8'];
+        for (const x of Array.isArray(B.sets) ? B.sets.slice(0, 10) : []) {
+          const d = DSETS.find(y => y.id === x?.id); if (!d) return err('套餐不對，請重新打開頁面', 409);
+          const st = { pk: d.id, def: { name: d.name, price: d.price, dr: 0, ic: 0, big: false, fix: [...d.fix.map(n => ({ n, q: 1 })), { n: '白飯', q: d.n }], g: d.g.map(([t, n, l], i) => ({ k: KS[i], t, n, up: l.filter(v => v.includes('+')).map(v => ({ n: v.split('+')[0], p: +v.split('+')[1] })) })) }, sp: {}, dr: {}, ic: {} };
+          for (const k of KS) st[k] = [];
+          for (const [i, [t, n, l]] of d.g.entries()) {
+            const ok = l.map(v => v.split('+')[0]), p = Array.isArray(x.p?.[i]) ? [...new Set(x.p[i].map(String))] : [];
+            if (p.length !== n || p.some(v => !ok.includes(v))) return err(`${d.name}的「${t}」要選 ${n} 道`, 409);
+            if (p.some(v => /生蝦/.test(v))) return err('生蝦不能外帶、外送，請換一樣', 409);
+            st[KS[i]] = p;
+          }
+          sets.push(st);
+        }
+        if (!adds.length && !want && !sets.length) return err('還沒點餐'); if (M === '外送' && !addr) return err('請填外送地址'); if (!ute) return err('請選要不要餐具');
       }
       if (!this.limit('book:' + ip, 10, 3600)) return err('送出太多次了，請稍後再試，或用 LINE 跟店家訂位', 429);
       const t0 = now(), mine = this.col('orders').filter(o => o.web && !o.cancel && o.date >= t0.day && String(o.phone).replace(/\D/g, '') === ph);
@@ -295,7 +309,7 @@ export class Store {
       const chn = eat && /^(\d [張個]|3 [張個]以上)$/.test(chair) ? Math.min(+chair[0], 9) : 0;
       const note = [M === '外帶' ? ute : '', want ? '客人想了解套餐' : '', one(B.note, 150), M === '外帶' && tax ? '統編 ' + tax : '', M === '外帶' && carr ? '載具 ' + carr : ''].filter(Boolean).join('、');
       this.sql.exec('INSERT INTO codes(c,id) VALUES(?,?)', code, id);
-      this.put('orders/' + id, { id, table: '', branch: BR[b], mode: M, name, phone, date: d, slot: slotOf(t), time: t, adult: eat ? adult : 0, kid: eat ? kid : 0, ...(chn ? { chair: chn } : {}), source: wl ? '網路候補' : '網路訂位', sets: [], adds, note, ...(go ? { addr, ute, tax, carr, paid: '還沒收', dfee: '' } : {}), stay: 0, left: '', wait: wl, pend: !wl, web: true, ...(wl ? { wl: true } : {}), created: Date.now() });
+      this.put('orders/' + id, { id, table: '', branch: BR[b], mode: M, name, phone, date: d, slot: slotOf(t), time: t, adult: eat ? adult : 0, kid: eat ? kid : 0, ...(chn ? { chair: chn } : {}), source: wl ? '網路候補' : '網路訂位', sets, adds, note, ...(go ? { addr, ute, tax, carr, paid: '還沒收', dfee: '' } : {}), stay: 0, left: '', wait: wl, pend: !wl, web: true, ...(wl ? { wl: true } : {}), created: Date.now() });
       const O = this.get('orders/' + id);
       this.ctx.waitUntil(this.tell(u.origin, `新${wl ? '候補' : eat ? '訂位' : M}：${name}${eat ? ` ${n} 位` : ''}`, when(O) + (wl ? '，目前客滿' : '，等您確認'), id));
       return J({ code });

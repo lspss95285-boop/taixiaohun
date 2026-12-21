@@ -47,7 +47,7 @@ const MENU={"餐盒":[["打拋豬餐盒（中辣）",150],["綠咖哩雞餐盒�
 // 售完：這間店先不賣的品項，客人看不到
 const OUT={"竹北嘉政店":[],"新竹三民店":[]};
 // 年菜版才有：套餐、固定日期和時間；平常版是 null
-const NY=/*NY*/null;const tLb=t=>NY&&S.mode==='外帶'&&t==='17:00'?'17:00-17:15':t;if(NY){for(const k in MENU)delete MENU[k];Object.assign(MENU,NY.menu)}
+const NY=/*NY*/null;const tLb=t=>NY&&S.mode==='外帶'&&({'17:00':'17:00-17:15','11:00':'11:00-11:15'})[t]||t;if(NY){for(const k in MENU)delete MENU[k];Object.assign(MENU,NY.menu)}
 // 放在自己網站上時是 true：內用直接送進訂位系統
 const SITE=true,WMAX=30,NYURL='/ny';
 // 店家的官方 LINE ID（含 @）。空白時會打開 LINE 讓客人自己選要傳給誰
@@ -66,7 +66,7 @@ const avGet=async(fresh)=>{const k=avK();if(AV.k===k&&!fresh&&!AV.e)return;AV={k
 const TO={外帶:['11:20','11:40','12:00','12:20','12:40','13:00','13:20','17:50','18:10','18:30','18:50','19:10','19:30','19:50','20:10','20:30'],外送:['11:30','11:50','12:10','12:30','12:50','13:10','13:30','18:00','18:20','18:40','19:00','19:20','19:40','20:00','20:20']},
 // 新竹假日 11:30 開門、14:00 最後點餐
 TH={外帶:['11:50','12:10','12:30','12:50','13:10','13:30','13:50'],外送:['12:00','12:20','12:40','13:00','13:20','13:40','14:00']};let HX=[];
-const slots=()=>{if(!NY&&free()){const L=S.branch==='新竹三民店'&&(isH(S.date)||HX.includes(S.date))?[...TH[S.mode],...TO[S.mode].filter(t=>t>='16:00')]:TO[S.mode];return{中午:L.filter(t=>t<'16:00'),晚上:L.filter(t=>t>='16:00')}}if(NY){const L=S.mode==='外帶'?NY.out:NY.dine[S.branch]||[];return{中午:L.filter(t=>t<'16:00'),晚上:L.filter(t=>t>='16:00')}}if(!isH(S.date))return T;const L=HT[S.branch]||[];return{中午:L.filter(t=>t<'16:00'),晚上:L.filter(t=>t>='16:00')}};
+const slots=()=>{if(!NY&&free()){const L=S.branch==='新竹三民店'&&(isH(S.date)||HX.includes(S.date))?[...TH[S.mode],...TO[S.mode].filter(t=>t>='16:00')]:TO[S.mode];return{中午:L.filter(t=>t<'16:00'),晚上:L.filter(t=>t>='16:00')}}if(NY){const L=S.mode==='外帶'?NY.outDay?.[S.date]||NY.out:NY.dine[S.branch]||[];return{中午:L.filter(t=>t<'16:00'),晚上:L.filter(t=>t>='16:00')}}if(!isH(S.date))return T;const L=HT[S.branch]||[];return{中午:L.filter(t=>t<'16:00'),晚上:L.filter(t=>t>='16:00')}};
 const PR={};for(const c in MENU)for(const[n,p]of MENU[c])PR[n]=[p,c];
 const ymd=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'),day=i=>{const d=new Date;d.setDate(d.getDate()+i);return d},wd=s=>W[new Date(s+'T00:00').getDay()],dn=s=>NY?.days.find(x=>x[1]===s)?.[0]||'';
 const blank=()=>({mode:'',branch:'',date:'',time:'',adult:0,kid:0,q:{},sp:{},sets:[],want:false,ute:'',chair:'',wl:false,agree:false,l5:'',name:'',phone:'',addr:'',tax:'',carr:'',note:''}),TX=['name','phone','addr','tax','carr','note'];

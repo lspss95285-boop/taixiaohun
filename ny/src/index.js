@@ -315,7 +315,7 @@ export class Store {
       if (!this.limit('ny:' + ip, 10, 3600)) return err('送出太多次了，請稍後再試，或用 LINE 跟店家說', 429);
       const mine = this.col('orders').filter(o => o.ny && o.web && !o.cancel && String(o.phone).replace(/\D/g, '') === ph);
       if (mine.some(o => o.date === R.d && o.time === R.t)) return err('這支電話這個時間已經訂過了，要修改請用 LINE 跟店家說', 409);
-      if (R.M === '外帶') { const hd = o => (o.sets || []).reduce((a, x) => a + (x.def?.dr || 0), 0), used = this.col('orders').filter(o => !o.cancel && o.mode === '外帶' && o.branch === R.br && o.date === R.d && o.time === R.t).reduce((a, o) => a + hd(o), 0), me = R.sets.reduce((a, x) => a + x.def.dr, 0); if (used + me > 32) return err(`這天 17:00 的外帶已經接滿了${used < 32 ? `（只剩 ${32 - used} 人份）` : ''}，請用 LINE 跟店家問其他時間`, 409); }
+      if (R.M === '外帶') { const hd = o => (o.sets || []).reduce((a, x) => a + (x.def?.dr || 0), 0), used = this.col('orders').filter(o => !o.cancel && o.mode === '外帶' && o.branch === R.br && o.date === R.d && o.time === R.t).reduce((a, o) => a + hd(o), 0), me = R.sets.reduce((a, x) => a + x.def.dr, 0); if (used + me > 32) return err(`這天 ${R.t} 的外帶已經接滿了${used < 32 ? `（只剩 ${32 - used} 人份）` : ''}，請用 LINE 跟店家問其他時間`, 409); }
       if (mine.length >= 5) return err('這支電話已經有 5 筆年菜訂單，要再訂請用 LINE 跟店家說', 409);
       const id = 'n' + (key.replace(/[^\w-]/g, '') || rnd(12)), code = rnd(16);
       const note = [one(B.note, 150), tax ? '統編 ' + tax : '', carr ? '載具 ' + carr : ''].filter(Boolean).join('、');

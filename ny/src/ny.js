@@ -11,6 +11,8 @@ export const NYC = {
   days: [['除夕', '2027-02-05'], ['初一', '2027-02-06'], ['初二', '2027-02-07'], ['初三', '2027-02-08'], ['初四', '2027-02-09'], ['初五', '2027-02-10']],
   dine: { 竹北嘉政店: ['11:00', '12:30', '12:40', '17:30', '17:45', '18:00', '19:00', '19:15', '19:30'], 新竹三民店: ['11:30', '12:00', '13:00', '17:30', '19:00', '19:30'] },
   out: ['17:00'],
+  // 某幾天多開的外帶取餐時間（初二多開 11:00–11:15）
+  outDay: { '2027-02-07': ['11:00', '17:00'] },
   menu: {
     涼拌: [['銷魂生蝦', 320], ['涼拌海鮮（辣）', 280], ['銷魂酥酥蛋', 180], ['銷魂調皮蛋', 180]],
     炸物: [['金錢蝦餅', 350]],
@@ -36,7 +38,7 @@ export function nyOrder(B, out) {
   const d = String(B.date || ''), t = String(B.time || '');
   if (!NYC.days.some(x => x[1] === d)) return { error: '請選除夕到初五的日期' };
   if (d < (NYC.open[br] || '')) return { error: `${br}初二才開始營業` };
-  if (!(M === '外帶' ? NYC.out : NYC.dine[br]).includes(t)) return { error: '這個時間沒有開放，請重新選時間' };
+  if (!(M === '外帶' ? (NYC.outDay[d] || NYC.out) : NYC.dine[br]).includes(t)) return { error: '這個時間沒有開放，請重新選時間' };
   const adult = Math.floor(+B.adult) || 0, kid = Math.floor(+B.kid) || 0;
   if (M === '內用' && (adult < 1 || adult > 40 || kid < 0 || kid > 20)) return { error: '請選人數' };
   const PR = new Map(); for (const c in NYC.menu) for (const [n, p] of NYC.menu[c]) PR.set(n, [p, c]);

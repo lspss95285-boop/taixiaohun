@@ -114,6 +114,11 @@ export class Store {
       for (const r of this.all("SELECT path,data FROM docs WHERE path LIKE 'slip/%'")) { const d = JSON.parse(r.data); if (d.b === 0 && d.d === '2026-12-21' && +d.a === 5275 && (d.c === 'B' || (q && d.c === q.c))) this.sql.exec('DELETE FROM docs WHERE path=?', r.path); }
       this.sql.exec("INSERT INTO kv(k,v) VALUES('rmqy','1')");
     }
+    if (!this.all("SELECT 1 x FROM kv WHERE k='stop1'")[0]) {
+      // 老闆要先試竹北：新竹三民店暫停網路訂位（店員頁「公休、關閉網路訂位」可以恢復）
+      const w = this.get('take/web'), L = w?.list || []; if (!L.includes('1|all|停')) this.put('take/web', { ...(w || {}), list: [...L, '1|all|停'] });
+      this.sql.exec("INSERT INTO kv(k,v) VALUES('stop1','1')");
+    }
     this.P = {}; // 出單機最後一次來報到的時間和狀態
   }
   all(q, ...a) { return this.sql.exec(q, ...a).toArray(); }
@@ -220,6 +225,7 @@ export class Store {
     return slots({ b, d, n, orders: this.day(b, d), caps, web: this.get('take/web')?.list || [], dine: this.get('take/dine')?.list });
   }
   // 客人能點的菜：內建菜單＋店員改過的，扣掉售完和酒
+  stopped(b) { return (this.get('take/web')?.list || []).includes(`${b}|all|停`); }
   food(b, eat = false) {
     const m = new Map; for (const c in MENU) for (const [n, p] of MENU[c]) m.set(n, p);
     for (const e of this.col('menu')) if (MENU[e.cat] && !/^(蝦醬|黃豆|蒜香)時蔬$/.test(e.name)) { if (e.hidden || !+e.price) m.delete(String(e.name)); else m.set(String(e.name), +e.price); }
@@ -258,6 +264,7 @@ export class Store {
       const b = +B.b, adult = Math.floor(+B.adult) || 0, kid = Math.floor(+B.kid) || 0, n = adult + kid, name = one(B.name, 20), phone = one(B.phone, 20), d = String(B.date || ''), t = String(B.time || '');
       const key = one(B.key, 40), done = key && this.all('SELECT c FROM codes WHERE id=?', 'w' + key.replace(/[^\w-]/g, ''))[0]; if (done) return J({ code: done.c });
       if (!BR[b] || !okDay(d) || !/^\d\d:\d\d$/.test(t)) return err('請選分店、日期和時間');
+      if (this.stopped(b)) return err(`${BR[b]}暫停網路訂位，請直接打電話給店家`, 409);
       if (eat && (adult < 1 || kid < 0)) return err('請選大人人數');
       if (eat && n > MAX) return err(`${MAX + 1} 位以上請用 LINE 跟店家訂位`);
       const ph = phone.replace(/\D/g, ''); if (!name) return err('請填姓名'); if (ph.length < 8 || ph.length > 15) return err('電話好像不對，請再看一下');
@@ -293,7 +300,7 @@ export class Store {
       this.ctx.waitUntil(this.tell(u.origin, `新${wl ? '候補' : eat ? '訂位' : M}：${name}${eat ? ` ${n} 位` : ''}`, when(O) + (wl ? '，目前客滿' : '，等您確認'), id));
       return J({ code });
     }
-    if (p === 'menu' && !post) return J({ items: this.col('menu').map(e => ({ cat: String(e.cat), name: String(e.name), price: +e.price || 0, hidden: !!e.hidden })), out: [0, 1].map(b => this.get('take/out' + b)?.list || []), ot: { 外帶: this.get('take/times')?.list || [], 外送: this.get('take/deliv')?.list || [] }, hx: (this.get('caps/hol')?.x || []).map(String), off: (this.get('take/web')?.list || []).filter(x => /\|休$/.test(x)).map(x => x.slice(0, 12)), fest: festBrief(this.col('fest')) });
+    if (p === 'menu' && !post) return J({ items: this.col('menu').map(e => ({ cat: String(e.cat), name: String(e.name), price: +e.price || 0, hidden: !!e.hidden })), out: [0, 1].map(b => this.get('take/out' + b)?.list || []), ot: { 外帶: this.get('take/times')?.list || [], 外送: this.get('take/deliv')?.list || [] }, hx: (this.get('caps/hol')?.x || []).map(String), off: (this.get('take/web')?.list || []).filter(x => /\|休$/.test(x)).map(x => x.slice(0, 12)), fest: festBrief(this.col('fest')), stop: [0, 1].filter(b => this.stopped(b)) });
     if (p === 'fest' && !post) { const id = new URL(q.url).searchParams.get('e') || '', x = festLive(this.col('fest')).find(({ e }) => e.id === id); return x ? J(festCfg(x.e)) : err('找不到這個預訂', 404); }
     if (p === 'my') {
       const c = post ? B.c : u.searchParams.get('c'), r = /^[\w-]{10,40}$/.test(c || '') && this.all('SELECT id FROM codes WHERE c=?', c)[0], o = r && this.get('orders/' + r.id);
@@ -338,7 +345,7 @@ export class Store {
       if (!post) return J({ open, branch: BR[b], n: L.length });
       const key = one(B.key, 40).replace(/[^\w-]/g, ''), done = key && this.all('SELECT c FROM codes WHERE id=?', 'q' + key)[0]; if (done) return J({ code: done.c });
       if (B.web) return J({ code: rnd(9) });
-      if (!open) return err('現在沒有開放候位，請直接找店員', 409);
+      if (!open || this.stopped(b)) return err('現在沒有開放候位，請直接找店員', 409);
       const name = one(B.name, 20), phone = one(B.phone, 20), ph = phone.replace(/\D/g, ''), adult = Math.floor(+B.adult) || 0, kid = Math.floor(+B.kid) || 0;
       if (!name) return err('請填姓名'); if (ph.length < 8 || ph.length > 15) return err('電話好像不對，請再看一下'); if (adult < 1 || kid < 0 || adult + kid > MAX) return err('請選人數');
       if (L.some(o => String(o.phone).replace(/\D/g, '') === ph)) return err('這支電話已經在排隊了，要修改請找店員', 409);

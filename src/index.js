@@ -408,7 +408,8 @@ export class Store {
     if (p === 'read' && post) {
       const m = /^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/=]+)$/.exec(String(B.img || '')); if (!m) return err('照片格式不對');
       if (!this.limit('read', 300, 86400)) return err('今天讀太多張了，請用手打或明天再傳', 429);
-      const x = await readSlip(this.env, m[1], m[2]); return x.e ? err(x.e, x.s || 502) : J(x);
+      const cats = (Array.isArray(B.cats) ? B.cats : []).filter(x => x && /^X\d{1,2}$/.test(x.c) && typeof x.n === 'string').slice(0, 20).map(x => ({ c: x.c, n: x.n.replace(/[^\w\u4e00-\u9fff]/g, '').slice(0, 10) })).filter(x => x.n);
+      const x = await readSlip(this.env, m[1], m[2], cats); return x.e ? err(x.e, x.s || 502) : J(x);
     }
     if (p === 'readtr' && post) {
       const m = /^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/=]+)$/.exec(String(B.img || '')); if (!m) return err('照片格式不對');

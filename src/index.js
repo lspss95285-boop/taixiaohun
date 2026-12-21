@@ -220,11 +220,11 @@ export class Store {
     return slots({ b, d, n, orders: this.day(b, d), caps, web: this.get('take/web')?.list || [], dine: this.get('take/dine')?.list });
   }
   // 客人能點的菜：內建菜單＋店員改過的，扣掉售完和酒
-  food(b) {
+  food(b, eat = false) {
     const m = new Map; for (const c in MENU) for (const [n, p] of MENU[c]) m.set(n, p);
     for (const e of this.col('menu')) if (MENU[e.cat] && !/^(蝦醬|黃豆|蒜香)時蔬$/.test(e.name)) { if (e.hidden || !+e.price) m.delete(String(e.name)); else m.set(String(e.name), +e.price); }
     for (const n of this.get('take/out' + b)?.list || []) m.delete(n);
-    for (const n of [...m.keys()]) if (/啤酒|生蝦|熱烏龍/.test(n)) m.delete(n); // 生蝦、熱烏龍不能外帶外送
+    if (!eat) for (const n of [...m.keys()]) if (/啤酒|生蝦|熱烏龍/.test(n)) m.delete(n); // 生蝦、熱烏龍不能外帶外送
     return m;
   }
   addJobs(B) {
@@ -317,8 +317,21 @@ export class Store {
       if (c) {
         const r = /^[\w-]{10,40}$/.test(c) && this.all('SELECT id FROM codes WHERE c=?', c)[0]; let o = r && this.get('orders/' + r.id); if (!o || !o.wq) return err('找不到這筆候位', 404);
         if (post && B.cancel && o.wait && !o.cancel) { o = { ...o, cancel: true, gc: true }; this.put('orders/' + r.id, o); }
+        // 候位時先點餐（入座前都可以改）
+        if (post && Array.isArray(B.adds)) {
+          if (!o.wait || o.cancel || o.date !== t0.day) return err('已經入座或取消了，要點餐請找店員', 409);
+          const food = this.food(BR.indexOf(o.branch), true), adds = [];
+          for (const x of B.adds.slice(0, 40)) { const nm = one(x?.n, 40), qty = Math.floor(+x?.q) || 0; if (!nm || qty < 1) continue; if (qty > 30) return err('數量太多了，請找店員'); if (!food.has(nm)) return err(`「${nm}」剛剛售完了，請換一樣`, 409); adds.push({ name: nm, price: String(food.get(nm)), qty, sp: '' }); }
+          o = { ...o, adds, pre: adds.length ? Date.now() : 0 }; this.put('orders/' + r.id, o);
+        }
         const L = Q(BR.indexOf(o.branch)), i = L.findIndex(x => x.id === r.id);
-        return J({ state: o.gc ? 'mine' : o.cancel ? 'no' : !o.wait ? 'in' : o.date < t0.day ? 'old' : o.call ? 'call' : 'wait', ahead: Math.max(0, i), branch: o.branch, name: o.name, n: (o.adult || 0) + (o.kid || 0) });
+        return J({ state: o.gc ? 'mine' : o.cancel ? 'no' : !o.wait ? 'in' : o.date < t0.day ? 'old' : o.call ? 'call' : 'wait', ahead: Math.max(0, i), branch: o.branch, name: o.name, n: (o.adult || 0) + (o.kid || 0), adds: (o.adds || []).map(x => ({ n: x.name, q: x.qty, p: +x.price || 0 })) });
+      }
+      if (!post && u.searchParams.get('m') !== null) {
+        const b = +u.searchParams.get('m'); if (!BR[b]) return err('請重新掃描 QR'); const f = this.food(b, true), M = {};
+        for (const c in MENU) { const L = MENU[c].map(([n]) => n).filter(n => f.has(n)).map(n => [n, f.get(n)]); if (L.length && c !== '餐盒') M[c] = L; }
+        for (const e of this.col('menu')) if (MENU[e.cat] && e.cat !== '餐盒' && f.has(String(e.name)) && !(M[e.cat] || []).some(x => x[0] === String(e.name))) (M[e.cat] ??= []).push([String(e.name), f.get(String(e.name))]);
+        return J({ menu: M });
       }
       const b = +(post ? B.b : u.searchParams.get('b')); if (!BR[b]) return err('請重新掃描 QR');
       const open = (this.get('take/wq')?.list || []).some(x => x === `${b}|on` || x === `${b}|${t0.day}`), L = Q(b);

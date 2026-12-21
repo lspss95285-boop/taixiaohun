@@ -107,6 +107,13 @@ export class Store {
       if (!this.get('fest/mom2027')) this.sql.exec('INSERT INTO docs(path,data,at) VALUES(?,?,?)', 'fest/mom2027', JSON.stringify({ kind: 'mom', name: '母親節', year: 2027, from: '', to: '', on: false, rule: '點餐方式只有母親節限定套餐：雙人、四人、八人套餐為主\n扣除套餐的人頭數，剩下的人每人需點一道 $120 以上的餐點\n單點的人每人加 $20 白飯錢，整桌一起無限續飯\n5 歲以下小孩不算人頭\n用餐時間為一個半小時\n母親節訂位人數較多，需收全額費用（內用含服務費）\n需選完菜色並匯款完成，才會保留訂位，感謝配合', sets: FDEF, at: Date.now() }), Date.now());
       this.sql.exec("INSERT INTO kv(k,v) VALUES('fest1','1')");
     }
+    if (!this.all("SELECT 1 x FROM kv WHERE k='rmqy'")[0]) {
+      // 老闆說千宇不用：拿掉「千宇」這個項目，12/21 竹北 5,275 那張也拿掉
+      const c = this.get('slip/_cols'), q = (c?.cols || []).find(x => x.n === '千宇');
+      if (q) this.sql.exec('UPDATE docs SET data=? WHERE path=?', JSON.stringify({ ...c, cols: c.cols.filter(x => x !== q) }), 'slip/_cols');
+      for (const r of this.all("SELECT path,data FROM docs WHERE path LIKE 'slip/%'")) { const d = JSON.parse(r.data); if (d.b === 0 && d.d === '2026-12-21' && +d.a === 5275 && (d.c === 'B' || (q && d.c === q.c))) this.sql.exec('DELETE FROM docs WHERE path=?', r.path); }
+      this.sql.exec("INSERT INTO kv(k,v) VALUES('rmqy','1')");
+    }
     this.P = {}; // 出單機最後一次來報到的時間和狀態
   }
   all(q, ...a) { return this.sql.exec(q, ...a).toArray(); }

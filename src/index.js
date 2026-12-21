@@ -285,7 +285,7 @@ export class Store {
       if (eat && !sl?.ok && !wl) return err('這個時間剛剛被訂走了，請選其他時間', 409);
       const id = 'w' + (key.replace(/[^\w-]/g, '') || rnd(12)), code = rnd(16), chair = one(B.chair, 8);
       const tax = eat || !/^\d{8}$/.test(B.tax || '') ? '' : B.tax, carr = eat || !/^\/[0-9A-Z.+-]{7}$/.test(B.carr || '') ? '' : B.carr, go = M === '外送';
-      const note = [eat && /^(\d 張|3 張以上)$/.test(chair) ? '兒童座椅 ' + chair : '', M === '外帶' ? ute : '', want ? '客人想了解套餐' : '', one(B.note, 150), M === '外帶' && tax ? '統編 ' + tax : '', M === '外帶' && carr ? '載具 ' + carr : ''].filter(Boolean).join('、');
+      const note = [eat && /^(\d [張個]|3 [張個]以上)$/.test(chair) ? '兒童椅 ' + chair : '', M === '外帶' ? ute : '', want ? '客人想了解套餐' : '', one(B.note, 150), M === '外帶' && tax ? '統編 ' + tax : '', M === '外帶' && carr ? '載具 ' + carr : ''].filter(Boolean).join('、');
       this.sql.exec('INSERT INTO codes(c,id) VALUES(?,?)', code, id);
       this.put('orders/' + id, { id, table: '', branch: BR[b], mode: M, name, phone, date: d, slot: slotOf(t), time: t, adult: eat ? adult : 0, kid: eat ? kid : 0, source: wl ? '網路候補' : '網路訂位', sets: [], adds, note, ...(go ? { addr, ute, tax, carr, paid: '還沒收', dfee: '' } : {}), stay: 0, left: '', wait: wl, pend: !wl, web: true, ...(wl ? { wl: true } : {}), created: Date.now() });
       const O = this.get('orders/' + id);

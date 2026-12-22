@@ -31,7 +31,7 @@ function dsBuild(L, out) {
   const l = [];
   for (const x of Array.isArray(L) ? L.slice(0, 10) : []) {
     const d = DSETS.find(y => y.id === x?.id); if (!d) return { e: '套餐不對，請重新打開頁面' };
-    const st = { pk: d.id, def: { name: d.name, price: d.price, dr: 0, ic: 0, big: false, fix: [...d.fix.map(n => ({ n, q: 1 })), { n: '白飯', q: d.n }], g: d.g.map(([t, n, l], i) => ({ k: DKS[i], t, n, up: l.filter(v => v.includes('+')).map(v => ({ n: v.split('+')[0], p: +v.split('+')[1] })) })) }, sp: {}, dr: {}, ic: {} };
+    const st = { pk: d.id, def: { name: d.name, price: d.price, dr: d.dr || 0, ic: d.ic || 0, big: false, fix: [...d.fix.map(n => ({ n, q: 1 })), { n: '白飯', q: d.n }], g: d.g.map(([t, n, l], i) => ({ k: DKS[i], t, n, up: l.filter(v => v.includes('+')).map(v => ({ n: v.split('+')[0], p: +v.split('+')[1] })) })) }, sp: {}, dr: {}, ic: {} };
     for (const k of DKS) st[k] = [];
     for (const [i, [t, n, g]] of d.g.entries()) {
       const ok = g.map(v => v.split('+')[0]), p = Array.isArray(x.p?.[i]) ? [...new Set(x.p[i].map(String))] : [];

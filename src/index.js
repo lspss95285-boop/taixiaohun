@@ -25,6 +25,27 @@ const BOOK = '1b02f63b2a0dd6f714f712d5cfc78ff4ddfbd5836548fe47ea040877bfd16dbd';
 const LEDGER = p => /^(close|slip)\//.test(p), BKEEP = 180 * 86400, bck = (c, a = BKEEP) => ({ 'set-cookie': `bid=${c}; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=${a}` });
 const PATH = /^[a-z]{2,8}\/[A-Za-z0-9_\-]{1,200}$/;
 
+// 平常的套餐：客人送來的 {id,p:[[...],...]} 檢查後變成店員用的套餐格式
+const DKS = ['main', 'special', 'g3', 'g4', 'g5', 'g6', 'g7', 'g8'];
+function dsBuild(L, out) {
+  const l = [];
+  for (const x of Array.isArray(L) ? L.slice(0, 10) : []) {
+    const d = DSETS.find(y => y.id === x?.id); if (!d) return { e: '套餐不對，請重新打開頁面' };
+    const st = { pk: d.id, def: { name: d.name, price: d.price, dr: 0, ic: 0, big: false, fix: [...d.fix.map(n => ({ n, q: 1 })), { n: '白飯', q: d.n }], g: d.g.map(([t, n, l], i) => ({ k: DKS[i], t, n, up: l.filter(v => v.includes('+')).map(v => ({ n: v.split('+')[0], p: +v.split('+')[1] })) })) }, sp: {}, dr: {}, ic: {} };
+    for (const k of DKS) st[k] = [];
+    for (const [i, [t, n, g]] of d.g.entries()) {
+      const ok = g.map(v => v.split('+')[0]), p = Array.isArray(x.p?.[i]) ? [...new Set(x.p[i].map(String))] : [];
+      if (p.length !== n || p.some(v => !ok.includes(v))) return { e: `${d.name}的「${t}」要選 ${n} 道` };
+      if (out && p.some(v => /生蝦/.test(v))) return { e: '生蝦不能外帶、外送，請換一樣' };
+      st[DKS[i]] = p;
+    }
+    l.push(st);
+  }
+  return { l };
+}
+// 候位頁顯示用
+const dsShow = o => (o.sets || []).filter(x => x.def).map(x => { const up = (x.def.g || []).reduce((a, g) => a + (x[g.k] || []).reduce((b, n) => b + ((g.up || []).find(u => u.n === n)?.p || 0), 0), 0), d = DSETS.find(y => y.id === x.pk); return { id: x.pk, name: x.def.name, price: x.def.price + up, p: d ? d.g.map((g, i) => x[DKS[i]] || []) : [], l: [...(x.def.g || []).flatMap(g => x[g.k] || []), ...(x.def.fix || []).map(f => f.n).filter(n => n !== '白飯')] }; });
+
 export default {
   async fetch(q, env) {
     if (!new URL(q.url).pathname.startsWith('/api/')) return env.ASSETS.fetch(q);
@@ -284,19 +305,7 @@ export class Store {
           if (!food.has(nm)) return err(`「${one(nm, 30)}」剛剛售完了，請換一樣`, 409);
           adds.push({ name: nm, price: String(food.get(nm)), qty, sp: '' });
         }
-        const KS = ['main', 'special', 'g3', 'g4', 'g5', 'g6', 'g7', 'g8'];
-        for (const x of Array.isArray(B.sets) ? B.sets.slice(0, 10) : []) {
-          const d = DSETS.find(y => y.id === x?.id); if (!d) return err('套餐不對，請重新打開頁面', 409);
-          const st = { pk: d.id, def: { name: d.name, price: d.price, dr: 0, ic: 0, big: false, fix: [...d.fix.map(n => ({ n, q: 1 })), { n: '白飯', q: d.n }], g: d.g.map(([t, n, l], i) => ({ k: KS[i], t, n, up: l.filter(v => v.includes('+')).map(v => ({ n: v.split('+')[0], p: +v.split('+')[1] })) })) }, sp: {}, dr: {}, ic: {} };
-          for (const k of KS) st[k] = [];
-          for (const [i, [t, n, l]] of d.g.entries()) {
-            const ok = l.map(v => v.split('+')[0]), p = Array.isArray(x.p?.[i]) ? [...new Set(x.p[i].map(String))] : [];
-            if (p.length !== n || p.some(v => !ok.includes(v))) return err(`${d.name}的「${t}」要選 ${n} 道`, 409);
-            if (p.some(v => /生蝦/.test(v))) return err('生蝦不能外帶、外送，請換一樣', 409);
-            st[KS[i]] = p;
-          }
-          sets.push(st);
-        }
+        const sr = dsBuild(B.sets, true); if (sr.e) return err(sr.e, 409); sets.push(...sr.l);
         if (!adds.length && !want && !sets.length) return err('還沒點餐'); if (M === '外送' && !addr) return err('請填外送地址'); if (!ute) return err('請選要不要餐具');
       }
       if (!this.limit('book:' + ip, 10, 3600)) return err('送出太多次了，請稍後再試，或用 LINE 跟店家訂位', 429);
@@ -339,20 +348,21 @@ export class Store {
         const r = /^[\w-]{10,40}$/.test(c) && this.all('SELECT id FROM codes WHERE c=?', c)[0]; let o = r && this.get('orders/' + r.id); if (!o || !o.wq) return err('找不到這筆候位', 404);
         if (post && B.cancel && o.wait && !o.cancel) { o = { ...o, cancel: true, gc: true }; this.put('orders/' + r.id, o); }
         // 候位時先點餐（入座前都可以改）
-        if (post && Array.isArray(B.adds)) {
+        if (post && (Array.isArray(B.adds) || Array.isArray(B.sets))) {
           if (!o.wait || o.cancel || o.date !== t0.day) return err('已經入座或取消了，要點餐請找店員', 409);
           const food = this.food(BR.indexOf(o.branch), true), adds = [];
-          for (const x of B.adds.slice(0, 40)) { const nm = one(x?.n, 40), qty = Math.floor(+x?.q) || 0; if (!nm || qty < 1) continue; if (qty > 30) return err('數量太多了，請找店員'); if (!food.has(nm)) return err(`「${nm}」剛剛售完了，請換一樣`, 409); adds.push({ name: nm, price: String(food.get(nm)), qty, sp: '' }); }
-          o = { ...o, adds, pre: adds.length ? Date.now() : 0 }; this.put('orders/' + r.id, o);
+          for (const x of (B.adds || []).slice(0, 40)) { const nm = one(x?.n, 40), qty = Math.floor(+x?.q) || 0; if (!nm || qty < 1) continue; if (qty > 30) return err('數量太多了，請找店員'); if (!food.has(nm)) return err(`「${nm}」剛剛售完了，請換一樣`, 409); adds.push({ name: nm, price: String(food.get(nm)), qty, sp: '' }); }
+          const sr = dsBuild(B.sets || [], false); if (sr.e) return err(sr.e, 409);
+          o = { ...o, adds, sets: sr.l, pre: adds.length || sr.l.length ? Date.now() : 0 }; this.put('orders/' + r.id, o);
         }
         const L = Q(BR.indexOf(o.branch)), i = L.findIndex(x => x.id === r.id);
-        return J({ state: o.gc ? 'mine' : o.cancel ? 'no' : !o.wait ? 'in' : o.date < t0.day ? 'old' : o.call ? 'call' : 'wait', ahead: Math.max(0, i), branch: o.branch, name: o.name, n: (o.adult || 0) + (o.kid || 0), adds: (o.adds || []).map(x => ({ n: x.name, q: x.qty, p: +x.price || 0 })) });
+        return J({ state: o.gc ? 'mine' : o.cancel ? 'no' : !o.wait ? 'in' : o.date < t0.day ? 'old' : o.call ? 'call' : 'wait', ahead: Math.max(0, i), branch: o.branch, name: o.name, n: (o.adult || 0) + (o.kid || 0), adds: (o.adds || []).map(x => ({ n: x.name, q: x.qty, p: +x.price || 0 })), sets: dsShow(o) });
       }
       if (!post && u.searchParams.get('m') !== null) {
         const b = +u.searchParams.get('m'); if (!BR[b]) return err('請重新掃描 QR'); const f = this.food(b, true), M = {};
         for (const c in MENU) { const L = MENU[c].map(([n]) => n).filter(n => f.has(n)).map(n => [n, f.get(n)]); if (L.length && c !== '餐盒') M[c] = L; }
         for (const e of this.col('menu')) if (MENU[e.cat] && e.cat !== '餐盒' && f.has(String(e.name)) && !(M[e.cat] || []).some(x => x[0] === String(e.name))) (M[e.cat] ??= []).push([String(e.name), f.get(String(e.name))]);
-        return J({ menu: M });
+        return J({ menu: M, sets: DSETS.map(d => ({ ...d, g: d.g.map(([t, n, l]) => [t, n, l.filter(v => f.has(v.split('+')[0]))]) })) });
       }
       const b = +(post ? B.b : u.searchParams.get('b')); if (!BR[b]) return err('請重新掃描 QR');
       const open = (this.get('take/wq')?.list || []).some(x => x === `${b}|on` || x === `${b}|${t0.day}`), L = Q(b);

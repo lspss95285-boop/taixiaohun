@@ -58,7 +58,7 @@ export function nyOrder(B, out) {
     sets.push(s);
   }
   if (sets.length > 20) return { error: '套餐太多了，請用 LINE 跟店家說' };
-  if (!sets.length) return { error: '過年要先點套餐，不能只單點' };
+  if (M === '內用' && !sets.length) return { error: '過年內用要先點套餐，不能只單點' };
   const n = adult, z = sets.map(s => s.def.dr), left = Math.max(0, n - z.reduce((a, b) => a + b, 0));
   if (M === '內用') {
     if (z.some(k => !can(n).includes(k))) return { error: `${n} 位不能點這種套餐，請重新選` };
@@ -77,6 +77,7 @@ export function nyOrder(B, out) {
     if (left > big) return { error: `還有 ${left - big} 位要單點，每位一份 $120 以上的餐點或飲料` };
     if (left) adds.push({ name: '白飯', price: '20', qty: left, sp: '' });
   }
+  if (!sets.length && !adds.length) return { error: '請選套餐或單點的餐點' };
   const sub = sets.reduce((a, s) => a + s.def.price + s.def.g.reduce((b, g) => b + s[g.k].reduce((c, n) => c + upP(g, n), 0), 0), 0) + adds.reduce((a, x) => a + x.qty * +x.price, 0);
   const tot = sub + (M === '內用' ? Math.round(sub * 0.1) : 0);
   return { M, br, d, t, adult: M === '內用' ? adult : 0, kid: M === '內用' ? kid : 0, sets, adds, tot };

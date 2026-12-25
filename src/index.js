@@ -151,6 +151,16 @@ export class Store {
       const w = this.get('take/web'), L = w?.list || []; if (!L.includes('1|all|停')) this.put('take/web', { ...(w || {}), list: [...L, '1|all|停'] });
       this.sql.exec("INSERT INTO kv(k,v) VALUES('stop1','1')");
     }
+    if (!this.all("SELECT 1 x FROM kv WHERE k='rmt1225'")[0]) {
+      // 老闆說這些都是測試：12/25 竹北的訂位／候位都刪掉（先備份在 trash/t1225）
+      const bk = [];
+      for (const r of this.all("SELECT path,data FROM docs WHERE path LIKE 'orders/%'")) {
+        let d; try { d = JSON.parse(r.data); } catch { continue; }
+        if (d.date === '2026-12-25' && d.branch === '竹北嘉政店') { bk.push({ path: r.path, data: d }); this.sql.exec('DELETE FROM docs WHERE path=?', r.path); }
+      }
+      if (bk.length) this.sql.exec('INSERT INTO docs(path,data,at) VALUES(?,?,?) ON CONFLICT(path) DO UPDATE SET data=excluded.data', 'trash/t1225', JSON.stringify({ list: bk }), Date.now());
+      this.sql.exec("INSERT INTO kv(k,v) VALUES('rmt1225','1')");
+    }
     this.P = {}; // 出單機最後一次來報到的時間和狀態
   }
   all(q, ...a) { return this.sql.exec(q, ...a).toArray(); }

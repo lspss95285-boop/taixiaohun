@@ -347,7 +347,16 @@ export class Store {
       if (!r) return err('找不到這筆訂位', 404);
       if (!o) return J({ state: 'gone' });
       if (post && B.cancel && !o.cancel) { if (o.date < now().day) return err('這一筆已經過了'); if (o.mode !== '內用' && !o.pend) return err('店家已經確認，要取消請直接聯絡店家', 409); const was = { ...o }; o.cancel = true; o.gc = true; this.put('orders/' + r.id, o); this.vacate(u.origin, was, o); if (was.mode === '內用' && !was.wait) this.ctx.waitUntil(this.tell(u.origin, `客人取消訂位：${o.name} ${(o.adult || 0) + (o.kid || 0)} 位`, when(o), 'c' + r.id)); }
-      return J({ state: o.gc || o.cancel && !o.rej && !o.wait ? 'mine' : o.cancel ? 'no' : o.wait ? 'list' : o.pend ? 'wait' : 'ok', branch: o.branch, date: o.date, time: o.time, adult: o.adult, kid: o.kid, name: o.name, note: o.note || '', mode: o.mode, addr: o.addr || '', fee: +o.dfee || 0, items: (o.adds || []).filter(a => a.name).map(a => ({ n: a.name, q: a.qty, p: +a.price || 0, sp: a.sp || '' })) });
+      // 客人想改人數：先送給店家確認
+      if (post && B.ppl) {
+        if (o.cancel || o.wait || o.mode !== '內用' || o.date < now().day) return err('這一筆不能改人數，請用 LINE 問店家', 409);
+        const ad = Math.floor(+B.adult) || 0, kd = Math.floor(+B.kid) || 0;
+        if (ad < 1 || ad > 30 || kd < 0 || kd > 20) return err('人數不對，請再選一次');
+        const same = ad === o.adult && kd === (o.kid || 0);
+        Object.assign(o, { pplReq: same ? null : { adult: ad, kid: kd, at: Date.now() }, pplNo: false }); this.put('orders/' + r.id, o);
+        if (!same) this.ctx.waitUntil(this.tell(u.origin, `客人想改人數：${o.name} ${(o.adult || 0) + (o.kid || 0)} → ${ad + kd} 位`, when(o) + '，請確認', 'p' + r.id));
+      }
+      return J({ state: o.gc || o.cancel && !o.rej && !o.wait ? 'mine' : o.cancel ? 'no' : o.wait ? 'list' : o.pend ? 'wait' : 'ok', branch: o.branch, date: o.date, time: o.time, adult: o.adult, kid: o.kid, req: o.pplReq ? { a: o.pplReq.adult, k: o.pplReq.kid || 0 } : null, pno: !!o.pplNo, name: o.name, note: o.note || '', mode: o.mode, addr: o.addr || '', fee: +o.dfee || 0, items: (o.adds || []).filter(a => a.name).map(a => ({ n: a.name, q: a.qty, p: +a.price || 0, sp: a.sp || '' })) });
     }
 
     if (p === 'ics' && !post) {

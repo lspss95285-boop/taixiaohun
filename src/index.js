@@ -369,7 +369,8 @@ export class Store {
           if (!o.wait || o.cancel || o.date !== t0.day) return err('已經入座或取消了，要改人數請找店員', 409);
           const ad = Math.floor(+B.adult) || 0, kd = Math.floor(+B.kid) || 0;
           if (ad < 1 || ad > 30 || kd < 0 || kd > 20) return err('人數不對，請再選一次');
-          o = { ...o, adult: ad, kid: kd, pplAt: Date.now() }; this.put('orders/' + r.id, o);
+          // 先送給店員確認，店員同意才改
+          o = { ...o, pplReq: ad === o.adult && kd === (o.kid || 0) ? null : { adult: ad, kid: kd, at: Date.now() }, pplNo: false }; this.put('orders/' + r.id, o);
         }
         // 候位時先點餐（入座前都可以改）
         if (post && (Array.isArray(B.adds) || Array.isArray(B.sets))) {
@@ -380,7 +381,7 @@ export class Store {
           o = { ...o, adds, sets: sr.l, pre: adds.length || sr.l.length ? Date.now() : 0 }; this.put('orders/' + r.id, o);
         }
         const L = Q(BR.indexOf(o.branch)), i = L.findIndex(x => x.id === r.id);
-        return J({ state: o.gc ? 'mine' : o.cancel ? 'no' : !o.wait ? 'in' : o.date < t0.day ? 'old' : o.call ? 'call' : 'wait', ahead: Math.max(0, i), branch: o.branch, name: o.name, n: (o.adult || 0) + (o.kid || 0), adult: o.adult || 0, kid: o.kid || 0, adds: (o.adds || []).map(x => ({ n: x.name, q: x.qty, p: +x.price || 0 })), sets: dsShow(o) });
+        return J({ state: o.gc ? 'mine' : o.cancel ? 'no' : !o.wait ? 'in' : o.date < t0.day ? 'old' : o.call ? 'call' : 'wait', ahead: Math.max(0, i), branch: o.branch, name: o.name, n: (o.adult || 0) + (o.kid || 0), adult: o.adult || 0, kid: o.kid || 0, req: o.pplReq ? o.pplReq.adult + (o.pplReq.kid || 0) : 0, pno: !!o.pplNo, adds: (o.adds || []).map(x => ({ n: x.name, q: x.qty, p: +x.price || 0 })), sets: dsShow(o) });
       }
       if (!post && u.searchParams.get('m') !== null) {
         const b = +u.searchParams.get('m'); if (!BR[b]) return err('請重新掃描 QR'); const f = this.food(b, true), M = {};

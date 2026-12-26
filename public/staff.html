@@ -1016,8 +1016,8 @@ $('dother').onclick=()=>{const b=S.branch,C={};for(const o of orders)if(o.date&&
  const o=chDraw;chDraw=()=>{o();whu()};whu();document.addEventListener('click',()=>setTimeout(whu,0),true);
  document.head.insertAdjacentHTML('beforeend','<style>.whl{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:6px 0 4px}.whl label{display:block;position:relative}.whl label span{position:absolute;left:14px;top:-9px;background:var(--bg,#f1f5fa);padding:0 4px;font-size:13px;color:var(--mute)}.whl select{width:100%;min-height:60px;font-size:24px;font-weight:700;text-align:center;text-align-last:center;border:1.5px solid var(--line,#b9c7d8);border-radius:14px;background:#fff;color:inherit;-webkit-appearance:none;appearance:none}</style>')})();
 
-// 訂位板顏色：還沒入座＝紫色、入座＝藍灰色
-document.head.insertAdjacentHTML('beforeend','<style>#bg .bb,.blg i{background:#d9ccf2;color:#2b1f4a}#bg .bb.now,#bg .bb.now.ghost,.blg i.now{background:#5b6b80;color:#fff}#bg .bb.gone,.blg i.gone{background:#e3e8ef;color:#5b6573}#bg .bb.pd{background:#efe8fb}</style>');
+// 訂位板顏色：還沒入座＝紫色、入座＝灰藍色
+document.head.insertAdjacentHTML('beforeend','<style>#bg .bb,.blg i{background:#d9ccf2;color:#2b1f4a}#bg .bb.now,#bg .bb.now.ghost,.blg i.now{background:#6a8bb5;color:#fff}#bg .bb.gone,.blg i.gone{background:#e3e8ef;color:#5b6573}#bg .bb.pd{background:#efe8fb}</style>');
 
 // 版面乾淨：拿掉教學用的小字（還沒填、時段統計、沒排桌提醒照樣留著）
 (()=>{document.head.insertAdjacentHTML('beforeend','<style>#shint,#whi{display:none!important}</style>');

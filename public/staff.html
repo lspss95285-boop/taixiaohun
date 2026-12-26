@@ -963,6 +963,16 @@ function cmTxt(o){const d=o.date||'',W='日一二三四五六',dd=d?`${+d.slice(
  return[`${who}，您的訂位已經確認 ✅`,'',`📍 泰銷魂${o.branch||''}`,`📅 ${at}`,`👥 大人 ${+o.adult||0} 位${k?`、小孩 ${k} 位`:''}${c?`（兒童椅 ${c} 張）`:''}`,'','期待您的光臨！有變動請直接回覆這裡 🙏'].join('\n')}
 document.head.insertAdjacentHTML('beforeend','<style>.cfm{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0 4px}.cfm>*{display:grid;place-items:center;min-height:48px;border:1px solid var(--edge,#c9d4e3);border-radius:12px;background:var(--card,#fff);color:var(--red,#2f5d8a);font-size:16px;font-weight:700;text-decoration:none}</style>');
 document.addEventListener('click',async e=>{const b=e.target.closest('[data-cm]');if(!b)return;e.stopPropagation();const o=find(b.dataset.cm);if(!o)return;try{await navigator.clipboard.writeText(cmTxt(o));toast('已複製，到 LINE 官方帳號找這位客人的聊天室貼上')}catch{toast('這個裝置不能複製')}},true);
+
+// ---- 登記的順序：方式、分店、日期、時間、人數、姓名、電話、備註 ----
+(()=>{const ph=$('phone'),nm=$('name');if(!ph||!nm)return;const row=ph.closest('.g.f'),pB=$('pplB'),gc=$('gc'),fN=document.createElement('div');
+ // 姓名在前、電話在後
+ row.prepend(nm.parentElement);row.style.marginBottom='';
+ pB.after(row);row.after(gc);
+ // 用餐方式放最前面，分店接在後面
+ const fM=document.querySelector('#form [data-k=mode]')?.closest('.f'),fB=document.querySelector('#form [data-k=branch]')?.closest('.f');if(fM&&fB)fB.before(fM);
+ fN.className='f';fN.innerHTML='<label class="lab" for="note">備註</label>';gc.after(fN);fN.append($('note'));$('note').removeAttribute('aria-label');
+ const bN=$('boxN');if(bN){bN.previousElementSibling?.setAttribute('hidden','');bN.style.setProperty('display','none','important')}})();
 // ---- 節日限定（母親節、父親節、過年、其他）：老闆自己設定套餐和規定 ----
 var FE={},fEd=null,fId='',fDel=false;
 const FDEF=[{"name": "2 人套餐", "price": 1980, "dr": 2, "fix": ["泰式鮮味三拼", "金錢蝦餅", "海鮮炒時蔬", "芥菜雞湯"], "g": [{"t": "人氣主食", "n": 1, "l": ["打拋豬（辣）", "九層塔炒肉", "金茄豆腐", "綠咖哩雞（辣）", "瑪莎曼牛肉（辣）", "金沙海鮮（辣）"]}]}, {"name": "4 人套餐", "price": 3800, "dr": 4, "fix": ["泰式鮮味三拼", "金錢蝦餅", "海鮮炒時蔬", "銷魂炸魚", "芥菜雞湯"], "g": [{"t": "人氣主食", "n": 2, "l": ["打拋豬（辣）", "九層塔炒肉", "金茄豆腐", "綠咖哩雞（辣）", "瑪莎曼牛肉（辣）", "金沙海鮮（辣）"]}, {"t": "特色菜", "n": 1, "l": ["泰式豬腳", "火山排骨（辣）", "蒜酥排骨", "金沙軟殼蟹"]}]}, {"name": "8 人套餐", "price": 7200, "dr": 8, "fix": ["泰式鮮味三拼", "金錢蝦餅（大）", "海鮮炒時蔬", "銷魂炸魚", "芥菜雞湯"], "g": [{"t": "人氣主食", "n": 3, "l": ["打拋豬（辣）", "九層塔炒肉", "金茄豆腐", "綠咖哩雞（辣）", "瑪莎曼牛肉（辣）", "金沙海鮮（辣）"]}, {"t": "特色菜", "n": 2, "l": ["泰式豬腳", "火山排骨（辣）", "蒜酥排骨", "金沙軟殼蟹"]}]}],FK={mom:'母親節',dad:'父親節',ny:'過年',x:'其他'};

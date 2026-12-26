@@ -332,7 +332,7 @@ function menu(){if(DAILY&&S.mode==='內用'&&cat==='餐盒'&&!editing)cat='主�
  const q=S.adds.reduce((t,a)=>t+(a.name?a.qty:0),0);$('picked').textContent=q?`已點 ${q} 份`:'點一下品項就加 1 份';$('acA').textContent=q?`${q} 份`:''}
 function adds(){const f=document.activeElement?.id;menu();const inMenu=x=>x.name&&Object.keys(MENU).some(c=>items(c).some(i=>i.n===x.name&&i.p&&String(i.p)===String(x.price)));
  $('adds').innerHTML=S.adds.map((a,i)=>`<div class="ad">${inMenu(a)?`<span class="an">${esc(a.name)}</span><span class="ap">${esc(a.price)} 元</span>`:`<input id="an${i}" data-a="${i}" data-f="name" placeholder="品項" aria-label="品項" value="${esc(a.name)}"><input id="ap${i}" data-a="${i}" data-f="price" inputmode="numeric" placeholder="單價" aria-label="單價" value="${esc(a.price)}">`}<div class="ctl"><div class="step"><button data-q="${i}" data-d="-1" aria-label="減一">−</button><b id="aq${i}">${a.qty}</b><button data-q="${i}" data-d="1" aria-label="加一">＋</button></div>${noSp(a.name)?'':spSel(`id="as${i}" data-a="${i}" data-f="sp"`,a.sp||'',a.name||'加點')}<button class="x" data-ax="${i}" aria-label="移除這項加點">✕</button></div></div>`).join('');if(f)$(f)?.focus({preventScroll:true});sums()}
-function fill(){fdOpen=null;if(DAILY)S.sets=S.sets.filter(x=>x.pk);gE='';SE=null;$('setP').hidden=true;$('setB').setAttribute('aria-expanded',false);setTimeout(gForm);tpOpen=dOpen=false;spOpen.clear();drOpen.clear();for(const[b,on]of[['boxA',DAILY||S.adds.length],['boxN',S.note]])acc(b,!!on);$('sbox').hidden=$('tkf').hidden=true;for(const k of TXT)$(k).value=S[k]??'';chips();sets();adds()}
+function fill(){fdOpen=null;try{chDraw()}catch{}if(DAILY)S.sets=S.sets.filter(x=>x.pk);gE='';SE=null;$('setP').hidden=true;$('setB').setAttribute('aria-expanded',false);setTimeout(gForm);tpOpen=dOpen=false;spOpen.clear();drOpen.clear();for(const[b,on]of[['boxA',DAILY||S.adds.length],['boxN',S.note]])acc(b,!!on);$('sbox').hidden=$('tkf').hidden=true;for(const k of TXT)$(k).value=S[k]??'';chips();sets();adds()}
 function show(t){tab=t;{const m='KGOJ'.includes(t);press($('tabJ'),t==='J');$('fest').hidden=t!=='J';if(t==='J')festUI();press($('tabM'),m);$('navm').hidden=!m;if(m)moreT=t}bNew=null;fpM=false;press($('tabO'),t==='O');$('odr').hidden=t!=='O';if(t==='O')odUI();gE='';press($('tabG'),t==='G');$('guest').hidden=t!=='G';if(t==='G')gList();if(t==='F')gForm();press($('tabF'),t==='F');press($('tabL'),t==='L');press($('tabK'),t==='K');$('stock').hidden=t!=='K';press($('tabB'),t==='B');$('board').hidden=t!=='B';bO='';$('form').hidden=$('bar').hidden=t!=='F';$('list').hidden=t!=='L';if(t==='L')rows();if(t==='K'){kE='';stock()}if(t==='F'){menu();sets()}if(t==='B')board();else sheet();scrollTo(0,0)}
 
 let fs='',fm='',fp='',fpM=false;
@@ -589,7 +589,7 @@ $('phone').addEventListener('change',()=>{const g=gGet(gk(S.phone));if(g?.name&&
 // ---- 訂位板 ----
 let waits=[],bW=null,cxl=[],bB=OPT.branch[0],bD='',bS='中午',bO='',bAsk=false,bMove=false;
 const bState=o=>o.left?'gone':o.date!==today()?'':o.seat?'now':o.time&&nowt()>hm(mins(o.time)+10)?'late':'';
-const chip=(o,t,lb)=>o.left?`<button class="bb gone" data-bo="${esc(o.id)}" data-from="${esc(t||'')}" aria-label="${esc(o.name)} 已離開">✓ ${esc(o.name||'未填')}</button>`:`<button class="bb ${bState(o)}${o.pend?' pd':''}" data-bo="${esc(o.id)}" data-from="${esc(t||'')}"><b>${lb?esc(lb)+' ':''}${esc(o.time||'未定')}</b><span>${esc(o.name||'未填')}</span><span>${size(o)} 位${o.pend?'・待確認':''}</span><span class="bs">${{now:'入座',late:'還沒到'}[bState(o)]||''}</span></button>`;
+const chip=(o,t,lb)=>o.left?`<button class="bb gone" data-bo="${esc(o.id)}" data-from="${esc(t||'')}" aria-label="${esc(o.name)} 已離開">✓ ${esc(o.name||'未填')}</button>`:`<button class="bb ${bState(o)}${o.pend?' pd':''}" data-bo="${esc(o.id)}" data-from="${esc(t||'')}"><b>${lb?esc(lb)+' ':''}${esc(o.time||'未定')}</b><span>${esc(o.name||'未填')}</span><span>${pplT(o)}${o.pend?'・待確認':''}</span><span class="bs">${{now:'入座',late:'還沒到'}[bState(o)]||''}</span></button>`;
 function bDates(){bDraw()}
 const find=id=>orders.find(x=>x.id===id)||waits.find(x=>x.id===id);
 const wtime=o=>o.time||(o.date===today()?nowt():'');
@@ -769,10 +769,10 @@ $('form').addEventListener('input',e=>{const t=e.target;if(t.dataset.si){const x
 const dtSet=t=>{S.time=t;S.slot=t?mins(t)<960?'中午':'晚上':'';S.left='';chips()};$('dtm').oninput=()=>{const v=$('dtm').value.trim();dtSet(/^\d{4}$|^\d{1,2}[:：]\d{2}$/.test(v)?pT(v):'')};$('dtm').onchange=()=>{const v=$('dtm').value.trim(),t=pT(v);if(v&&!t)toast('時間請用 24 小時制，例如 1230');dtSet(t);$('dtm').value=t||v};// 「🇹🇭泰銷魂_竹北嘉政店_預約訂位🇹🇭 ❶用餐日期：12月27日…」換成 分店：/日期：/… 的格式
 const lineBk=T=>{if(!/預約訂位|用餐日期|用餐人數/.test(T))return{t:T};const L=[],nt=[];let chair=0;const br=/新竹|三民/.test(T.split('\n')[0])?'新竹三民店':/竹北|嘉政/.test(T.split('\n')[0])?'竹北嘉政店':'';if(br)L.push('分店：'+br);L.push('方式：內用');
  for(let l of T.split(/\r?\n/)){l=l.replace(/^[\s❶-❿➀-➉①-⑩\d.、)）]+/u,'').trim();if(!l||/預約訂位/.test(l))continue;const m=/^([^:：]{1,12})[:：]\s*(.*)$/.exec(l);
-  if(!m){if(/^[（(].*[)）]$/.test(l))nt.push(l.replace(/^[（(]|[)）]$/g,''));continue}const k=m[1].replace(/\s/g,''),v=m[2].trim();
+  if(!m){if(/^[（(].*[)）]$/.test(l))nt.push(l.replace(/^[（(]|[)）]$/g,''));continue}const k=m[1].replace(/\s/g,'');let v=m[2].trim();
   if(/日期/.test(k)){const d=/(\d{1,2})\s*月\s*(\d{1,2})/.exec(v)||/(\d{1,2})\s*[\/.-]\s*(\d{1,2})/.exec(v);if(d){const t=new Date(),y=t.getFullYear(),c=new Date(y,+d[1]-1,+d[2]),yy=c<new Date(t.getFullYear(),t.getMonth(),t.getDate()-30)?y+1:y;L.push(`日期：${yy}-${String(d[1]).padStart(2,'0')}-${String(d[2]).padStart(2,'0')}`)}}
   else if(/時間/.test(k))L.push('時間：'+v);
-  else if(/人數/.test(k)){const a=/(\d+)\s*(?:大|位大人|大人)/.exec(v),b=/(\d+)\s*(?:小|位小孩|小孩)/.exec(v),n=/^(\d+)\s*(?:位|人)?$/.exec(v);L.push(`人數：大人 ${a?a[1]:n?n[1]:0} 小孩 ${b?b[1]:0}`);const r=v.replace(/\d+\s*(大人?|小孩?|位|人)/g,'').replace(/[（()）\s]/g,'');if(r)nt.push(r)}
+  else if(/人數/.test(k)){v=v.replace(/[一二兩三四五六七八九十]+/g,z=>{const N={一:1,二:2,兩:2,三:3,四:4,五:5,六:6,七:7,八:8,九:9};if(z==='十')return'10';if(z.length===2&&z[0]==='十')return String(10+N[z[1]]);if(z.length===2&&z[1]==='十')return String(N[z[0]]*10);return z.split('').map(c=>N[c]??'').join('')});const a=/(\d+)\s*(?:大|位大人|大人)/.exec(v),b=/(\d+)\s*(?:小|位小孩|小孩)/.exec(v),n=/^(\d+)\s*(?:位|人)?$/.exec(v);L.push(`人數：大人 ${a?a[1]:n?n[1]:0} 小孩 ${b?b[1]:0}`);const r=v.replace(/\d+\s*(大人?|小孩?|位|人)/g,'').replace(/[（()）\s]/g,'');if(r)nt.push(r)}
   else if(/姓名|名字/.test(k))L.push('姓名：'+v);
   else if(/電話|手機/.test(k))L.push('電話：'+v);
   else if(/座椅|兒童椅/.test(k)){if(!/不需要|不用|沒有|^無$|^否$/.test(v)){const n=/(\d+)/.exec(v);chair=n?+n[1]:1}}
@@ -978,6 +978,11 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-cm]'
 
 // 訂位板「現場候位」：幾位、時間、姓名、電話、備註
 (()=>{const g=$('wn')?.closest('.g');if(!g)return;const c=$('wc').parentElement,t=$('wt').parentElement;g.prepend(t);g.prepend(c)})();
+
+// 登記：兒童座椅幾張
+function chDraw(){const n=$('chn');if(n)n.textContent=+S.chair||0}
+(()=>{const pB=$('pplB');if(!pB)return;pB.insertAdjacentHTML('afterend','<div class="f" id="chf"><span class="lab">兒童座椅</span><div class="step" style="max-width:50%"><button data-ch="-1" aria-label="兒童座椅減一">−</button><b id="chn">0</b><button data-ch="1" aria-label="兒童座椅加一">＋</button></div></div>');
+ $('chf').onclick=e=>{const b=e.target.closest('[data-ch]');if(!b)return;const v=Math.max(0,Math.min(6,(+S.chair||0)+ +b.dataset.ch));S.chair=v;chDraw();try{draft()}catch{}};chDraw()})();
 // ---- 節日限定（母親節、父親節、過年、其他）：老闆自己設定套餐和規定 ----
 var FE={},fEd=null,fId='',fDel=false;
 const FDEF=[{"name": "2 人套餐", "price": 1980, "dr": 2, "fix": ["泰式鮮味三拼", "金錢蝦餅", "海鮮炒時蔬", "芥菜雞湯"], "g": [{"t": "人氣主食", "n": 1, "l": ["打拋豬（辣）", "九層塔炒肉", "金茄豆腐", "綠咖哩雞（辣）", "瑪莎曼牛肉（辣）", "金沙海鮮（辣）"]}]}, {"name": "4 人套餐", "price": 3800, "dr": 4, "fix": ["泰式鮮味三拼", "金錢蝦餅", "海鮮炒時蔬", "銷魂炸魚", "芥菜雞湯"], "g": [{"t": "人氣主食", "n": 2, "l": ["打拋豬（辣）", "九層塔炒肉", "金茄豆腐", "綠咖哩雞（辣）", "瑪莎曼牛肉（辣）", "金沙海鮮（辣）"]}, {"t": "特色菜", "n": 1, "l": ["泰式豬腳", "火山排骨（辣）", "蒜酥排骨", "金沙軟殼蟹"]}]}, {"name": "8 人套餐", "price": 7200, "dr": 8, "fix": ["泰式鮮味三拼", "金錢蝦餅（大）", "海鮮炒時蔬", "銷魂炸魚", "芥菜雞湯"], "g": [{"t": "人氣主食", "n": 3, "l": ["打拋豬（辣）", "九層塔炒肉", "金茄豆腐", "綠咖哩雞（辣）", "瑪莎曼牛肉（辣）", "金沙海鮮（辣）"]}, {"t": "特色菜", "n": 2, "l": ["泰式豬腳", "火山排骨（辣）", "蒜酥排骨", "金沙軟殼蟹"]}]}],FK={mom:'母親節',dad:'父親節',ny:'過年',x:'其他'};

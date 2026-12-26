@@ -1006,8 +1006,8 @@ $('dother').onclick=()=>{const b=S.branch,C={};for(const o of orders)if(o.date&&
  // 其他日期／其他分鐘數／新增刪除時間：連結排整齊
  document.head.insertAdjacentHTML('beforeend','<style>.pcard{background:#fff;border:1.5px solid var(--line,#c9d6e6);border-radius:14px;padding:6px 14px 4px}.pcard .ph{display:flex;justify-content:space-between;align-items:center;padding:6px 0}.pcard .ph .lab{margin:0}.pcard #pplB{margin:0;color:var(--mute);font-size:15px}.pcard .pr{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 0;border-top:1px solid #e3e9f1;font-size:17px}.pcard .pr .step{grid-template-columns:48px 52px 48px;max-width:none!important;flex:none}.pcard .pr .step button{min-height:44px;height:44px}#dother,#fm .lk,#form .lk{display:inline-block;margin:-4px 0 14px}</style>')})();
 
-// 用餐時間改成滾輪：小時、分鐘（15 分鐘一格）。iPhone 按下去會出現滾輪
-(()=>{const nn=$('noon');if(!nn)return;const f=nn.closest('.f'),H=['11','12','13','17','18','19','20'],MM=['00','15','30','45'],MO={13:['00'],17:['30','45'],20:['00']},mOf=h=>MO[+h]||MM;
+// 用餐時間改成滾輪：小時、分鐘（00 10 15 20 30 40 50）。iPhone 按下去會出現滾輪
+(()=>{const nn=$('noon');if(!nn)return;const f=nn.closest('.f'),H=['11','12','13','17','18','19','20'],MM=['00','10','15','20','30','40','50'],MO={13:['00'],17:['30','40','50'],20:['00']},mOf=h=>MO[+h]||MM;
  nn.insertAdjacentHTML('beforebegin',`<div class="whl"><label><select id="wh" aria-label="小時"><option value="">--</option>${H.map(h=>`<option value="${h}">${+h} 點</option>`).join('')}</select></label><label><select id="wm" aria-label="分鐘">${MM.map(m=>`<option value="${m}">${m} 分</option>`).join('')}</select></label></div><p class="hint" id="whi"></p>`);
  for(const id of ['noon','eve','snoon','seve'])$(id).style.display='none';
  const mFill=(h,keep)=>{const L=[...mOf(h)];if(keep&&!L.includes(keep))L.push(keep);$('wm').innerHTML=L.map(m=>`<option value="${m}">${m} 分</option>`).join('')};

@@ -590,6 +590,8 @@ $('phone').addEventListener('change',()=>{const g=gGet(gk(S.phone));if(g?.name&&
 let waits=[],bW=null,cxl=[],bB=OPT.branch[0],bD='',bS='中午',bO='',bAsk=false,bMove=false;
 const bState=o=>o.left?'gone':o.date!==today()?'':o.seat?'now':o.time&&nowt()>hm(mins(o.time)+10)?'late':'';
 const chip=(o,t,lb)=>o.left?`<button class="bb gone" data-bo="${esc(o.id)}" data-from="${esc(t||'')}" aria-label="${esc(o.name)} 已離開">✓ ${esc(o.name||'未填')}</button>`:`<button class="bb ${bState(o)}${o.pend?' pd':''}${tUp(o)?' tu':tSoon(o)?' ts':''}" data-bo="${esc(o.id)}" data-from="${esc(t||'')}"><b>${lb?esc(lb)+' ':''}${esc(o.time||'未定')}</b><span>${o.here&&!o.seat?'⭐':''}${odW(o)?'🍽':''}${esc(o.name||'未填')}</span><span>${pplT(o)}${o.pend?'・待確認':''}</span><span class="bs">${tUp(o)?'⏰時間到了':tSoon(o)?`⏳剩 ${tLeft(o)} 分`:{now:'入座',late:'還沒到'}[bState(o)]||''}</span></button>`;
+function odHas(o){return!!(o.odr||(o.sets||[]).some(x=>x.pk)||(o.adds||[]).some(a=>a.name))}
+function odW(o){return!!o.seat&&!o.left&&!o.ichef&&odHas(o)}
 const tIn=o=>!!o.seat&&!o.left&&o.date===today()&&!isO(o)&&!!o.time,tLeft=o=>mins(ends(o))-mins(nowt()),tUp=o=>tIn(o)&&tLeft(o)<=0,tSoon=o=>tIn(o)&&tLeft(o)>0&&tLeft(o)<=20;
 function bDates(){bDraw()}
 const find=id=>orders.find(x=>x.id===id)||waits.find(x=>x.id===id);
@@ -1021,12 +1023,10 @@ document.head.insertAdjacentHTML('beforeend','<style>#bg .bb,.blg i{background:#
 
 // 版面乾淨：拿掉教學用的小字（還沒填、時段統計、沒排桌提醒照樣留著）
 (()=>{document.head.insertAdjacentHTML('beforeend','<style>#shint,#whi{display:none!important}</style>');
- const hk=()=>{for(const p of document.querySelectorAll('p.hint'))if(/^點空桌直接開桌|^按住客人往上拖到桌子/.test(p.textContent.trim()))p.remove()};hk();new MutationObserver(hk).observe(document.body,{childList:true,subtree:true});
+ const hk=()=>{for(const p of document.querySelectorAll('p.hint'))if(p.style.display!=='none'&&/^點空桌直接開桌|^按住客人往上拖到桌子/.test(p.textContent.trim()))p.style.display='none'};hk();new MutationObserver(hk).observe(document.body,{childList:true,subtree:true,characterData:true});
  const d=$('bdh');if(d){const f=()=>{d.hidden=d.textContent.trim()==='按這裡看哪天有訂位'};new MutationObserver(f).observe(d,{childList:true,characterData:true,subtree:true});f()}})();
 
 // 點好餐：入座中、有點菜或按了「點好餐了」→ 還沒 Key iCHEF 就標 🍽，訂位板最上面列出來給櫃檯
-function odHas(o){return!!(o.odr||(o.sets||[]).some(x=>x.pk)||(o.adds||[]).some(a=>a.name))}
-function odW(o){return!!o.seat&&!o.left&&!o.ichef&&odHas(o)}
 function odBar(){const E=$('zodbar');if(!E)return;const L=orders.filter(o=>o.branch===bB&&o.date===bD&&odW(o)).sort((a,b)=>(a.odr||0)-(b.odr||0));E.hidden=!L.length;E.innerHTML=L.length?`<b>🍽 點好餐，還沒 Key iCHEF</b><div>${L.map(o=>`<button data-bo="${esc(o.id)}">${esc(toks(o.table).join('+')||'未排')}・${esc(o.name||'')}</button>`).join('')}</div>`:''}
 {const ob=board;board=function(){ob.apply(this,arguments);try{odBar()}catch{}}}
 document.addEventListener('click',async e=>{const b=e.target.closest('[data-od],[data-ky]');if(!b)return;e.stopPropagation();e.preventDefault();const o=find(b.dataset.od||b.dataset.ky);if(!o||!db||state!=='ok')return toast('目前連不上，沒有更改');b.disabled=true;try{if(b.dataset.od)await db.doc('orders/'+o.id).update({odr:o.odr?0:Date.now()});else await db.doc('orders/'+o.id).update({ichef:!o.ichef});toast(b.dataset.od?(o.odr?'拿掉點好餐':`🍽 ${o.name||'客人'} 點好餐了`):(o.ichef?'改回還沒 Key':'✓ iCHEF 已 Key'))}catch{b.disabled=false;toast('沒有成功，請再試一次')}},true);

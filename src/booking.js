@@ -6,6 +6,7 @@ export const DAYS = 30;      // 最多訂到幾天後
 const WEEKDAY = ['11:00', '11:30', '12:00', '12:30', '13:00', '13:30', '17:30', '18:00', '18:30', '19:00', '19:30', '20:00'];
 export const HOLIDAY = [['11:00', '12:30', '12:40', '13:00', '17:30', '19:00', '19:30'], ['11:30', '12:00', '13:00', '17:30', '19:00', '19:30']];
 const HOL = ['2027-01-01'];
+const NOWEB = ['13:30']; // 客人網路訂位不開放的時間（店員登記還是可以）
 export const NEWYEAR = ['2027-02-05', '2027-02-10']; // 過年用年菜預訂，這裡不收
 const DEF = ['A1=4 A2=4 A3=4 Y1=4 Y2=4 Y3=4 C1=8 C2=5 C3=8 O1=4 O2=4 O3=4 O4=5 O5=2 A1+Y1=9 Y2+C2=10 A3+Y3=9',
   'O1=4 O2=4 O3=4 O4=2 O5=2 A1=2 A2=2 B1=2 B3=4 B5=4 B7=4 C1=6 C2=6 V1=8 A1+A2=4'];
@@ -59,7 +60,7 @@ export function slots({ b, d, n, orders, caps, web = [], dine, ms }) {
   if (!okDay(d) || d < t0.day || d > addDay(t0.day, DAYS)) return { why: 'day', times: [] };
   if (web.includes(`${b}|${d}|休`)) return { why: 'off', times: [] };
   if (n > MAX) return { why: 'big', times: [] };
-  const hol = isHoliday(d, caps), list = hol ? HOLIDAY[b] : dine?.length ? dine : WEEKDAY, c = {};
+  const hol = isHoliday(d, caps), list = (hol ? HOLIDAY[b] : dine?.length ? dine : WEEKDAY).filter(t => !NOWEB.includes(t)), c = {};
   const O = orders.filter(o => o.time), was = fits(O, null, T).bad;
   return {
     hol, times: list.filter(t => d > t0.day || mins(t) >= t0.min + LEAD).map(t => {

@@ -1046,8 +1046,8 @@ function fDays(e){const y=+e.year;if(e.kind==='mom'&&y>2000){const w=new Date(Da
 const fDs=e=>{const L=fDays(e);return L.length?L.map(d=>`${+d.slice(5,7)}/${+d.slice(8)}（${fW[new Date(d+'T12:00:00Z').getUTCDay()]}）`).join('、'):'還沒選日期'};
 const fRule=n=>`點餐方式只有${n}限定套餐：雙人、四人、八人套餐為主\n扣除套餐的人頭數，剩下的人每人需點一道 $120 以上的餐點\n單點的人每人加 $20 白飯錢，整桌一起無限續飯\n4 歲含以下小孩不算人頭\n用餐時間為一個半小時\n${n}訂位人數較多，需收全額費用（內用含服務費）\n需選完菜色並匯款完成，才會保留訂位，感謝配合`;
 const fTxt=L=>(L||[]).join('\n'),fLn=v=>String(v||'').split('\n').map(x=>x.trim()).filter(Boolean);
-function fNew(k){const t=today(),y=+t.slice(0,4);let year=y;if(k==='mom'||k==='dad'){const e={kind:k,year:y},L=fDays(e);if(L[L.length-1]<t)year=y+1;const id=k+year;if(FE[id])return fOpen(id)}const name=FK[k]==='其他'?'':FK[k];fId=k==='mom'||k==='dad'?k+year:k+Date.now().toString(36);fEd={kind:k,name,year,from:'',to:'',on:false,rule:name?fRule(name):'',sets:FDEF.map(s=>({name:s.name,price:String(s.price),dr:String(s.dr),fix:fTxt(s.fix),g:s.g.map(g=>({t:g.t,n:String(g.n),l:fTxt(g.l)}))}))};fDel=false;festUI()}
-function fOpen(id){const e=FE[id];if(!e)return;fId=id;fDel=false;fEd={kind:e.kind,name:e.name||'',year:e.year||'',from:e.from||'',to:e.to||'',on:!!e.on,rule:e.rule||'',sets:(e.sets||[]).map(s=>({name:s.name||'',price:String(s.price??''),dr:String(s.dr??''),fix:fTxt(s.fix),g:(s.g||[]).map(g=>({t:g.t||'',n:String(g.n??1),l:fTxt(g.l)}))}))};festUI();scrollTo(0,0)}
+function fNew(k){const t=today(),y=+t.slice(0,4);let year=y;if(k==='mom'||k==='dad'){const e={kind:k,year:y},L=fDays(e);if(L[L.length-1]<t)year=y+1;const id=k+year;if(FE[id])return fOpen(id)}const name=FK[k]==='其他'?'':FK[k];fId=k==='mom'||k==='dad'?k+year:k+Date.now().toString(36);fEd={kind:k,name,year,from:'',to:'',on:false,pay:true,rule:name?fRule(name):'',sets:FDEF.map(s=>({name:s.name,price:String(s.price),dr:String(s.dr),fix:fTxt(s.fix),g:s.g.map(g=>({t:g.t,n:String(g.n),l:fTxt(g.l)}))}))};fDel=false;festUI()}
+function fOpen(id){const e=FE[id];if(!e)return;fId=id;fDel=false;fEd={kind:e.kind,name:e.name||'',year:e.year||'',from:e.from||'',to:e.to||'',on:!!e.on,pay:e.pay!==false,rule:e.rule||'',sets:(e.sets||[]).map(s=>({name:s.name||'',price:String(s.price??''),dr:String(s.dr??''),fix:fTxt(s.fix),g:(s.g||[]).map(g=>({t:g.t||'',n:String(g.n??1),l:fTxt(g.l)}))}))};festUI();scrollTo(0,0)}
 const fUrl=id=>location.origin+'/fest.html?e='+encodeURIComponent(id);
 function festUI(){if(tab!=='J')return;const el=$('fest');
  if(!fEd){const L=Object.entries(FE).map(([id,e])=>({id,e,d:fDays(e)})).sort((a,b)=>(b.d[0]||'').localeCompare(a.d[0]||''));
@@ -1055,6 +1055,7 @@ function festUI(){if(tab!=='J')return;const el=$('fest');
  const e=fEd,md=/mom|dad/.test(e.kind),inp=(p,v,ph,c='s',m='text')=>`<input class="${c}" data-p="${p}" value="${esc(v)}" placeholder="${ph}" ${m==='num'?'inputmode="numeric"':m==='date'?'type="date"':'maxlength="40"'} aria-label="${ph}">`;
  el.innerHTML=`<div class="in" style="padding-top:8px"><button class="fb" data-f="back">‹ 回節日列表</button>
  <div class="ccd"><div class="crw"><label>名稱</label>${inp('name',e.name,'例如 母親節')}</div>${md?`<div class="crw"><label>哪一年</label>${inp('year',e.year,'2027','v','num')}</div>`:`<div class="crw"><label>從</label>${inp('from',e.from,'','s','date')}</div><div class="crw"><label>到</label>${inp('to',e.to,'','s','date')}</div>`}<div class="fd" id="fdays" style="padding-top:8px">${e.kind==='mom'?'母親節和前一天星期六：':e.kind==='dad'?'8/8 當天：':''}${fDs(e)}</div></div>
+ <div class="ccd"><h3>客人要先付款嗎？</h3><div class="fg fpay"><button data-f="pay" data-v="1" aria-pressed="${e.pay}">要先付款<br><small>跟過年一樣，匯款才保留</small></button><button data-f="pay" data-v="0" aria-pressed="${!e.pay}">不用先付款<br><small>店員確認就保留</small></button></div></div>
  <div class="ccd"><h3>訂位規則</h3><p class="ft" style="padding-top:0">客人預訂時會看到，一行一條</p><textarea data-p="rule" rows="8">${esc(e.rule)}</textarea></div>
  ${e.sets.map((s,i)=>`<div class="ccd"><h3>套餐 ${i+1}<button class="fx" data-f="sdel" data-i="${i}">刪除</button></h3><div class="crw"><label>名稱</label>${inp(`sets.${i}.name`,s.name,'例如 2 人套餐')}</div><div class="crw"><label>價錢</label>${inp(`sets.${i}.price`,s.price,'0','v','num')}</div><div class="crw"><label>幾人份</label>${inp(`sets.${i}.dr`,s.dr,'2','v','num')}</div>
   <p class="ft">固定的菜（一行一道）</p><textarea data-p="sets.${i}.fix" rows="4">${esc(s.fix)}</textarea>
@@ -1075,13 +1076,13 @@ $('fest').addEventListener('click',async e=>{const b=e.target.closest('[data-f]'
  if(a==='sadd'){fEd.sets.push({name:'',price:'',dr:'',fix:'',g:[{t:'主食',n:'1',l:''}]});return festUI()}
  if(a==='gadd'){fEd.sets[i].g.push({t:'',n:'1',l:''});return festUI()}
  if(a==='gdel'){fEd.sets[i].g.splice(j,1);return festUI()}
- if(a==='on'){fEd.on=!fEd.on;return festUI()}
+ if(a==='on'){fEd.on=!fEd.on;return festUI()}if(a==='pay'){fEd.pay=b.dataset.v==='1';return festUI()}
  if(a==='del'){if(!fDel){fDel=true;return festUI()}try{await db.doc('fest/'+fId).delete();delete FE[fId];fEd=null;festUI();toast('已刪除')}catch{toast('沒有成功，請再試一次')}return}
  if(a==='save'){const x=fEd,L=fDays(x);if(!x.name.trim())return toast('請填名稱');if(!L.length)return toast(/mom|dad/.test(x.kind)?'請填哪一年':'請選從哪天到哪天');
   const sets=x.sets.map(s=>({name:s.name.trim(),price:Math.round(num(s.price)),dr:Math.max(1,Math.round(num(s.dr)||1)),fix:fLn(s.fix),g:s.g.map(g=>({t:g.t.trim()||'選菜',n:Math.max(1,Math.round(num(g.n)||1)),l:fLn(g.l)})).filter(g=>g.l.length)})).filter(s=>s.name||s.price);
   for(const[k,s]of sets.entries()){if(!s.name)return toast(`套餐 ${k+1} 還沒有名稱`);if(!s.price)return toast(`${s.name} 還沒有價錢`);const g=s.g.find(g=>g.l.length<g.n);if(g)return toast(`${s.name}的「${g.t}」要選 ${g.n} 道，但只有 ${g.l.length} 道可以選`)}
   if(x.on&&!sets.length)return toast('至少要有一種套餐才能開放');
-  const v={kind:x.kind,name:x.name.trim(),year:/mom|dad/.test(x.kind)?+x.year:'',from:x.from,to:x.to,on:x.on,rule:x.rule.trim(),sets,at:Date.now()};
+  const v={kind:x.kind,name:x.name.trim(),year:/mom|dad/.test(x.kind)?+x.year:'',from:x.from,to:x.to,on:x.on,pay:x.pay!==false,rule:x.rule.trim(),sets,at:Date.now()};
   if(!db||state!=='ok')return toast('目前連不上，還沒存檔');
   try{await db.doc('fest/'+fId).set(v);FE[fId]=v;toast(x.on?'已存檔，客人看得到了':'已存檔，客人還看不到')}catch{toast('沒有存成功，請再試一次')}}});
 
@@ -1089,5 +1090,7 @@ $('fest').addEventListener('click',async e=>{const b=e.target.closest('[data-f]'
 $('tabJ').onclick=()=>show('J');
 // 店員登記：日期是有開放的節日，就用節日的套餐（菜色照節日設定）
 function fFor(d){if(!d)return null;const x=Object.entries(FE).find(([,e])=>e.on&&fDays(e).includes(d));if(!x)return null;const[id,e]=x,K=['main','special','g3','g4','g5','g6','g7','g8'];return(e.sets||[]).map((s,i)=>({id:'f_'+id+'_'+i,name:s.name,price:s.price,dr:0,ic:0,big:false,fix:(s.fix||[]).map(n=>({n,q:1})),g:(s.g||[]).slice(0,8).map((g,j)=>({k:K[j],t:g.t,n:g.n,l:g.l,up:[]})),at:i}))}
+
+document.head.insertAdjacentHTML('beforeend','<style>#fest .fpay button{line-height:1.35;padding:8px}#fest .fpay button small{font-size:13px;opacity:.8}#fest .fpay button[aria-pressed=true]{background:#3d6aa8;border-color:#3d6aa8;color:#fff}</style>');
 }
 </script></body></html>

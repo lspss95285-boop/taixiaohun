@@ -21,7 +21,7 @@ export const festBrief = col => festLive(col).map(({ e, days }) => ({ name: S(e.
 export function festCfg(e) {
   const days = festDays(e), name = S(e.name) || '節日';
   return {
-    name, tt: '🌸 泰銷魂' + name, rule: lines(e.rule).slice(0, 30), days, open: {},
+    name, tt: '🌸 泰銷魂' + name, rule: lines(e.rule).slice(0, 30), days, open: {}, pay: e.pay !== false,
     dine: Object.fromEntries(BR.map((b, i) => [b, HOLIDAY[i]])),
     out: ['11:20', '11:40', '12:00', '12:20', '12:40', '13:00', '13:20', '17:50', '18:10', '18:30', '18:50', '19:10', '19:30', '19:50', '20:10', '20:30'],
     sets: (e.sets || []).slice(0, 12).map((x, i) => ({ id: i + 1, name: S(x.name) || `套餐 ${i + 1}`, price: Math.max(0, Math.round(+x.price || 0)), dr: Math.max(1, Math.round(+x.dr || 1)), ic: Math.max(1, Math.round(+x.dr || 1)), fix: lines(Array.isArray(x.fix) ? x.fix.join('\n') : x.fix).slice(0, 20), g: (x.g || []).slice(0, 6).map((g, j) => ({ k: 'g' + j, t: S(g.t) || '選菜', n: Math.max(1, Math.round(+g.n || 1)), l: lines(Array.isArray(g.l) ? g.l.join('\n') : g.l).slice(0, 40) })).filter(g => g.l.length) })),

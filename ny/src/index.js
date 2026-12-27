@@ -311,7 +311,7 @@ export class Store {
       if (!name) return err('請填姓名'); if (ph.length < 8 || ph.length > 15) return err('電話好像不對，請再看一下');
       if (!B.agree) return err('請先勾選看過訂位規則');
       const ute = ['需要餐具', '不用餐具'].includes(B.ute) ? B.ute : ''; if (R.M === '外帶' && !ute) return err('請選要不要餐具');
-      const l5 = /^\d{5}$/.test(B.l5 || '') ? B.l5 : '', tax = /^\d{8}$/.test(B.tax || '') ? B.tax : '', carr = /^\/[0-9A-Z.+-]{7}$/.test(B.carr || '') ? B.carr : '', dogs = R.M === '內用' ? Math.max(0, Math.min(10, Math.floor(+B.dogs) || 0)) : 0, pic = typeof B.pic === 'string' && B.pic.length < 1.4e6 && /^data:image\/jpeg;base64,[A-Za-z0-9+/]+=*$/.test(B.pic) ? B.pic.slice(23) : '';
+      const l5 = /^\d{5}$/.test(B.l5 || '') ? B.l5 : '', tax = /^\d{8}$/.test(B.tax || '') ? B.tax : '', carr = '', dogs = R.M === '內用' ? Math.max(0, Math.min(10, Math.floor(+B.dogs) || 0)) : 0, pic = typeof B.pic === 'string' && B.pic.length < 1.4e6 && /^data:image\/jpeg;base64,[A-Za-z0-9+/]+=*$/.test(B.pic) ? B.pic.slice(23) : '';
       if (!this.limit('ny:' + ip, 10, 3600)) return err('送出太多次了，請稍後再試，或用 LINE 跟店家說', 429);
       const mine = this.col('orders').filter(o => o.ny && o.web && !o.cancel && String(o.phone).replace(/\D/g, '') === ph);
       if (mine.some(o => o.date === R.d && o.time === R.t)) return err('這支電話這個時間已經訂過了，要修改請用 LINE 跟店家說', 409);

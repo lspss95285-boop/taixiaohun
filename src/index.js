@@ -345,7 +345,7 @@ export class Store {
       const chn = eat && /^(\d [張個]|3 [張個]以上)$/.test(chair) ? Math.min(+chair[0], 9) : 0;
       const note = [M === '外帶' ? ute : '', want ? '客人想了解套餐' : '', one(B.note, 150), M === '外帶' && tax ? '統編 ' + tax : '', M === '外帶' && carr ? '載具 ' + carr : ''].filter(Boolean).join('、');
       this.sql.exec('INSERT INTO codes(c,id) VALUES(?,?)', code, id);
-      this.put('orders/' + id, { id, table: '', branch: BR[b], mode: M, name, phone, date: d, slot: slotOf(t), time: t, adult: eat ? adult : 0, kid: eat ? kid : 0, ...(chn ? { chair: chn } : {}), ...(eat && Math.floor(+B.dog) > 0 ? { dog: Math.min(9, Math.floor(+B.dog)) } : {}), source: wl ? '網路候補' : '網路訂位', sets, adds, note, ...(go ? { addr, ute, tax, carr, paid: '還沒收', dfee: '' } : {}), stay: 0, left: '', wait: wl, pend: !wl, web: true, ...(wl ? { wl: true } : {}), created: Date.now() });
+      this.put('orders/' + id, { id, table: '', branch: BR[b], mode: M, name, phone, date: d, slot: slotOf(t), time: t, adult: eat ? adult : 0, kid: eat ? kid : 0, ...(chn ? { chair: chn } : {}), ...(eat && Math.floor(+B.dog) > 0 ? { dog: Math.min(9, Math.floor(+B.dog)) } : {}), source: wl ? '網路候補' : '網路訂位', sets, adds, note, ...(go ? { addr, ute, tax, carr, paid: '還沒收', dfee: '' } : {}), ...(!eat && /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(B.cimg || '') && B.cimg.length < 300000 ? { carrImg: B.cimg } : {}), stay: 0, left: '', wait: wl, pend: !wl, web: true, ...(wl ? { wl: true } : {}), created: Date.now() });
       const O = this.get('orders/' + id);
       this.ctx.waitUntil(this.tell(u.origin, `新${wl ? '候補' : eat ? '訂位' : M}：${name}${eat ? ` ${n} 位` : ''}`, when(O) + (wl ? '，目前客滿' : '，等您確認'), id));
       return J({ code });

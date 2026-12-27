@@ -59,10 +59,7 @@ export function slots({ b, d, n, orders, caps, web = [], dine, ms }) {
   if (!okDay(d) || d < t0.day || d > addDay(t0.day, DAYS)) return { why: 'day', times: [] };
   if (web.includes(`${b}|${d}|休`)) return { why: 'off', times: [] };
   if (n > MAX) return { why: 'big', times: [] };
-  const hol = isHoliday(d, caps), L0 = hol ? HOLIDAY[b] : dine?.length ? dine : WEEKDAY, c = {};
-  // 客人可以選 :45：在 xx:30 和下一個整點都開放的中間，加 xx:45
-  const hm = m => String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');
-  const list = [...new Set([...L0, ...L0.filter(t => t.endsWith(':30') && L0.includes(hm(mins(t) + 30))).map(t => hm(mins(t) + 15))])].sort();
+  const hol = isHoliday(d, caps), list = hol ? HOLIDAY[b] : dine?.length ? dine : WEEKDAY, c = {};
   const O = orders.filter(o => o.time), was = fits(O, null, T).bad;
   return {
     hol, times: list.filter(t => d > t0.day || mins(t) >= t0.min + LEAD).map(t => {

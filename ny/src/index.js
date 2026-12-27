@@ -2,7 +2,7 @@ import { MENU } from './menu.js';
 import { NYC, nyOrder } from './ny.js';
 import PODEC from './podec.js';
 import { readSlip, readTr } from './slip.js';
-import { outTimes, BR, MAX, slots, slotOf, now, okDay, mins, addDay, DAYS, NEWYEAR } from './booking.js';
+import { outTimes, BR, MAX, slots, nySlots, slotOf, now, okDay, mins, addDay, DAYS, NEWYEAR } from './booking.js';
 const J = (o, s = 200, h = {}) => new Response(JSON.stringify(o), { status: s, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', ...h } });
 const err = (m, s = 400) => J({ error: m }, s);
 const rnd = n => btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(n)))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=/g, '');
@@ -225,6 +225,7 @@ export class Store {
     const c = /(?:^|;\s*)sid=([\w-]+)/.exec(q.headers.get('cookie') || '')?.[1]; if (!c) return false;
     return !!this.all('SELECT 1 x FROM sess WHERE id=? AND exp>?', await sha(c), Date.now())[0];
   }
+  nyFree(b, d, n) { const caps = Object.fromEntries(this.col('caps').map(x => [x.id, x])); return nySlots({ b, n, orders: this.day(b, d), caps, times: NYC.dine[BR[b]] || [] }); }
   day(b, d) { return this.col('orders').filter(o => o.mode === '內用' && o.branch === BR[b] && o.date === d && !o.cancel && !o.wait); }
   free(b, d, n) {
     const caps = Object.fromEntries(this.col('caps').map(x => [x.id, x]));
@@ -262,6 +263,11 @@ export class Store {
       const b = +u.searchParams.get('b'), n = +u.searchParams.get('n') || 1, d = u.searchParams.get('d') || '';
       if (!BR[b] || !okDay(d)) return err('請選分店和日期');
       return J(this.free(b, d, n));
+    }
+    if (p === 'nyslots' && !post) {
+      const b = +u.searchParams.get('b'), n = Math.max(1, Math.min(60, +u.searchParams.get('n') || 1)), d = u.searchParams.get('d') || '';
+      if (!BR[b] || !okDay(d)) return err('請選分店和日期');
+      return J({ times: this.nyFree(b, d, n) });
     }
     if (p === 'book' && post) {
       const M = ['內用', '外帶', '外送'].includes(B.mode) ? B.mode : '內用', eat = M === '內用';
@@ -307,6 +313,7 @@ export class Store {
       if (B.web) return J({ code: rnd(9) }); // 機器人填的隱藏欄位
       const key = one(B.key, 40), done = key && this.all('SELECT c FROM codes WHERE id=?', 'n' + key.replace(/[^\w-]/g, ''))[0]; if (done) return J({ code: done.c });
       const b = +B.b, R = nyOrder(B, BR[b] ? this.get('take/out' + b)?.list || [] : []); if (R.error) return err(R.error, R.sold ? 409 : 400);
+      if (R.M === '內用' && !this.nyFree(b, R.d, R.adult + R.kid).find(x => x.t === R.t)?.ok) return err(`${R.t} 的桌子已經訂滿了，請換一個時間`, 409);
       const name = one(B.name, 20), phone = one(B.phone, 20), ph = phone.replace(/\D/g, '');
       if (!name) return err('請填姓名'); if (ph.length < 8 || ph.length > 15) return err('電話好像不對，請再看一下');
       if (!B.agree) return err('請先勾選看過訂位規則');

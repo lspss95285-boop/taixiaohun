@@ -70,3 +70,9 @@ export function slots({ b, d, n, orders, caps, web = [], dine, ms }) {
     })
   };
 }
+
+// 年菜內用：照桌子排得下才開放；客人取消或按離開，桌子就空出來
+export function nySlots({ b, n, orders, caps, times }) {
+  const T = tables(b, caps), O = orders.filter(o => o.time), was = fits(O, null, T).bad;
+  return times.map(t => { const me = { time: t, adult: n, kid: 0 }, r = fits([...O, me], me, T); return { t, ok: r.mine && r.bad <= was }; });
+}

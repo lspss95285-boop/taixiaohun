@@ -188,7 +188,7 @@ button.ac{width:100%;border:0;border-radius:0;background:none;color:inherit;font
 #veil{position:fixed;inset:0;background:#0009;z-index:4}#sheet{position:fixed;left:0;right:0;bottom:0;max-width:760px;margin:auto;max-height:82%;overflow-y:auto;background:var(--bg);border-radius:18px 18px 0 0;border-top:1.5px solid var(--line);padding:18px 16px 24px;z-index:5;display:grid;gap:12px}#sheet h3{font-size:24px;line-height:1.2}#sheet a{color:var(--red)}#sheet p{overflow-wrap:anywhere}.shr{display:grid;grid-template-columns:76px minmax(0,1fr);gap:10px;padding:8px 0;border-top:1px solid var(--edge)}.shr>b{color:var(--red)}.shr span{display:block}.shr small{display:block;color:var(--mute);font-size:14px;margin-top:2px}#toast{z-index:6}
 </style>
 <section id="board" class="in" hidden><div class="tools"><div class="seg" id="bb" style="grid-template-columns:1fr 1fr"></div><select id="bd" aria-label="訂位板日期"></select><div class="seg" id="bs" style="grid-template-columns:1fr 1fr"><button data-s="中午">中午</button><button data-s="晚上">晚上</button></div></div>
-<p id="bh" class="hint"></p><p class="hint">點客人看內容，按住拖到別桌就能換座位</p><div id="bg"></div><div id="bwn"><h3>候位 <span id="bwc" class="hint"></span></h3><div id="bw"></div><button id="wadd" class="wide" style="margin-top:8px" aria-expanded="false">＋ 加入候位</button>
+<p id="bh" class="hint"></p><p class="blg"><span><i></i>已訂</span><span><i class="now"></i>入座</span><span><i class="gone"></i>已離開</span></p><div id="bg"></div><div id="bwn"><h3>候位 <span id="bwc" class="hint"></span></h3><div id="bw"></div><button id="wadd" class="wide" style="margin-top:8px" aria-expanded="false">＋ 加入候位</button>
 <div id="wf" class="ked" style="margin-top:8px" hidden><div class="g"><div><label for="wn">姓名</label><input id="wn" autocomplete="off"></div><div><label for="wp">電話</label><input id="wp" type="tel" inputmode="tel" autocomplete="off"></div><div><label for="wc">幾位</label><input id="wc" inputmode="numeric" maxlength="2"></div><div><label for="wt">想要的時間</label><select id="wt"></select></div></div><div><label for="wm">備註</label><input id="wm" maxlength="60" placeholder="例如 可以等到 12:30"></div><button id="wok" class="go">加入候位</button></div></div>
 <div id="bon"><h3><span id="bot">外帶</span> <span id="boc" class="hint"></span></h3><div id="bout"></div></div><div id="bun"><h3>還沒排桌</h3><div id="bu"></div></div><div id="bcn"><h3>已取消</h3><div id="bc"></div></div>
 <button id="holb" class="wide" style="margin-top:18px" aria-expanded="false" hidden>設定假日座位上限</button><div id="holf" class="ked" style="margin-top:8px" hidden><div><span class="lab">哪幾天算假日</span><div id="holw" class="wdc"></div></div><div><span class="lab">國定假日、連假 <span class="hint">（選日期加進來）</span></span><div id="holx" class="tkl" style="margin-bottom:8px"></div><div class="two" style="margin:0"><input id="hold" type="date" aria-label="國定假日日期"><button id="hola">加入</button></div></div><div id="holc"></div><p class="hint">空白就是不限制。平日不會擋，只看桌子夠不夠</p><div class="g"><button id="holn">取消</button><button id="holk" class="go">儲存</button></div></div><button id="capb" class="lk" style="margin-top:18px" aria-expanded="false">設定桌號、座位和外帶上限</button>
@@ -573,7 +573,45 @@ $('phone').addEventListener('change',()=>{const g=gGet(gk(S.phone));if(g?.name&&
 // ---- 訂位板 ----
 let waits=[],bW=null,cxl=[],bB=OPT.branch[0],bD='',bS='中午',bO='',bAsk=false,bMove=false;
 const bState=o=>o.left?'gone':o.date===today()&&o.time&&nowt()>=o.time?'now':'';
-const chip=(o,t,lb)=>`<button class="bb ${bState(o)}" data-bo="${esc(o.id)}" data-from="${esc(t||'')}"><b>${lb?esc(lb)+' ':''}${esc(o.time||'未定')}</b><span>${esc(o.name||'未填')}</span><span>${size(o)} 位${o.left?'・離開':''}</span></button>`;
+const pplT=o=>{const a=+o.adult||0,k=+o.kid||0,c=+o.chair||0,d=+(o.dogs||o.dog)||0,x=Math.max(0,k-c);return`${a}大${x?x+'小':''}${c?c+'C':''}${d?d+'🐶':''}`};
+const chip=(o,t,lb)=>o.left?`<button class="bb gone" data-bo="${esc(o.id)}" data-from="${esc(t||'')}" aria-label="${esc(o.name)} 已離開">✓ ${esc(o.name||'未填')}</button>`:`<button class="bb ${bState(o)}${o.pend?' pd':''}" data-bo="${esc(o.id)}" data-from="${esc(t||'')}"><b>${lb?esc(lb)+' ':''}${esc(o.time||'未定')}</b><span>${esc(o.name||'未填')}</span><span>${pplT(o)}${o.pend?'・待確認':''}</span></button>`;
+const bGo=new Set,BCUT={中午:'12:30',晚上:'19:00'},bLate=o=>{const c=BCUT[o.slot||bS];return!!c&&String(o.time||'')>=c};
+document.addEventListener('click',e=>{const g=e.target.closest('[data-gs]');if(!g)return;e.stopPropagation();e.preventDefault();const k=g.dataset.gs;bGo.has(k)?bGo.delete(k):bGo.add(k);board()},true);
+function bgDraw({boxes,pos,rect,tb,L,capT}){const b=OPT.branch.indexOf(bB),used=new Set,B=$('bg');B.style.gridTemplateColumns='repeat(4,minmax(0,1fr))';
+ const H=boxes.map(G0=>{const G=[...G0].sort((x,y)=>pos[x]-pos[y]),q=rect(G),m=G.length>1,mine=L.filter(o=>tb(o).some(t=>G.includes(t)));for(let r=0;r<q.h;r++)for(let c=0;c<q.w;c++)used.add((q.r0+r)*4+q.c0+c);
+  const ch0=o=>{const T=tb(o),inn=T.filter(t=>G.includes(t));return chip(o,T.length>1?T.join('+'):T[0],m&&inn.length<G.length?inn.join('+'):!m&&T.length>1?'併'+T.filter(t=>t!==G[0]).join('+'):'')};
+  const ch=o=>{if(!m)return ch0(o);const inn=tb(o).filter(t=>G.includes(t));if(inn.length>=G.length)return ch0(o);const P=inn.map(t=>[Math.floor(pos[t]/4)-q.r0,pos[t]%4-q.c0]),r1=Math.min(...P.map(x=>x[0])),r2=Math.max(...P.map(x=>x[0])),c1=Math.min(...P.map(x=>x[1])),c2=Math.max(...P.map(x=>x[1]));return`<div class="spl" style="grid-template-columns:repeat(${q.w},minmax(0,1fr));grid-template-rows:repeat(${q.h},minmax(0,1fr))"><div style="grid-area:${r1+1}/${c1+1}/${r2+2}/${c2+2};display:grid">${ch0(o)}</div></div>`};
+  const gone=mine.filter(o=>o.left),act=mine.filter(o=>!o.left),gk=G.join('+'),fold=gone.length>=2||gone.length&&act.length>=2;const C=fold&&!bGo.has(gk)?act.length>=2?act.map(ch):[`<button class="bb gone gs" data-gs="${esc(gk)}">✓ 已離開 ${gone.length} 組<small>按一下看</small></button>`,...act.map(ch)]:mine.length===1&&bLate(mine[0])?['',ch(mine[0])]:mine.map(ch);if(fold&&bGo.has(gk))C.push(`<button class="bb gone gs" data-gs="${esc(gk)}">收起來</button>`);while(C.length<2)C.push('');
+  return`<div class="tbx${m?' mg':''}" data-t2="${esc(G.join('+'))}" data-w="${q.w}" data-h="${q.h}" style="grid-area:${q.r0+1}/${q.c0+1}/span ${q.h}/span ${q.w}"><p class="tl">${G.map(esc).join('<br>')}${m?'<small>併</small>':capT(G[0])<1/0?`<small>${capT(G[0])}人</small>`:''}</p><div class="bx">${C.map(x=>`<div class="sl">${x===''&&m?`<div class="spl ept" style="grid-template-columns:repeat(${q.w},minmax(0,1fr));grid-template-rows:repeat(${q.h},minmax(0,1fr))">${G.map(t=>`<span style="grid-area:${Math.floor(pos[t]/4)-q.r0+1}/${pos[t]%4-q.c0+1}"></span>`).join('')}</div>`:x}</div>`).join('')}</div></div>`});
+ const at=b?[[12,2],[17,1]]:[[12,2]],w=at.find(([k,n])=>Array.from({length:n},(_,i)=>k+i).every(x=>!used.has(x))),W=waits.filter(o=>o.branch===bB&&o.date===bD&&o.slot===bS);
+ if(w)H.push(`<button class="wtb" id="wtb" style="grid-area:${(w[0]>>2)+1}/${w[0]%4+1}/auto/span ${w[1]}"><b>候位：</b>${W.slice(0,5).map((o,i)=>`<span>${i+1}. ${esc(o.name||'未填')} ${pplT(o)}</span>`).join('')}${W.length>5?`<span>還有 ${W.length-5} 組</span>`:''}</button>`);
+ B.innerHTML=H.join('');if($('wtb'))$('wtb').onclick=()=>$('bwn').scrollIntoView({block:'start',behavior:'smooth'})}
+document.head.insertAdjacentHTML('beforeend',`<style>#bg{gap:10px 6px!important;margin:14px -8px 0;display:grid;align-items:start}
+#bg .tbx,#bg .tbx.rd,#bg .tbx.mg{display:grid;grid-template-columns:23px minmax(0,1fr);border:0;border-radius:0;background:none;padding:0;min-height:0;align-self:stretch}
+#bg .tbx>.tl{color:#c0392b;font-weight:700;font-size:15px;line-height:1.2;text-align:center;padding-top:2px;overflow-wrap:anywhere;margin:0}
+#bg .tl small{display:block;font-size:11px;font-weight:500;color:var(--mute);margin-top:2px}
+#bg .bx{border:1.5px solid #64748d;background:#fff;display:grid;grid-auto-rows:minmax(58px,1fr)}
+#bg .sl{min-width:0;display:grid;padding:2px}
+#bg .sl+.sl{border-top:1px solid #64748d}
+#bg .sl .bb,#bg .sl .bb.gone{margin:0;min-height:0;height:100%;border:0;border-radius:4px;padding:3px 2px;font-size:13px;line-height:1.25;display:flex;flex-direction:column;justify-content:center;align-items:stretch;text-decoration:none}
+#bg .sl .bb b{font-size:14px}
+#bg .sl .bb span,#bg .sl .bb.gone{white-space:normal;overflow-wrap:anywhere}
+#bg .tbx.can .bx{border:2px dashed var(--red)}
+#bg .tbx.hov{background:none;outline:0}
+#bg .tbx.hov .bx{background:var(--strip);outline:3px solid var(--red)}
+#bg .wtb{align-self:start;border:0;background:none;text-align:left;padding:2px 4px;min-height:44px;font-size:14px;line-height:1.5;display:block;overflow:hidden}
+#bg .wtb b{color:#c0392b;font-size:15px}
+#bg .wtb span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#bg .spl{display:grid;gap:4px;height:100%}#bg .spl.ept{gap:0}#bg .sl:has(>.ept){padding:0}
+#bg .spl.ept span+span{border-left:1px solid #64748d}
+#bg .spl .bb{height:100%}
+.bb.gs{display:grid;place-content:center;text-align:center;font-weight:700}.bb.gs small{display:block;font-weight:400;font-size:13px;opacity:.75}
+#bg .bb,.blg i{background:#d9ccf2;color:#2b1f4a}
+#bg .bb.now,.bb.now.ghost,.blg i.now{background:#5a3d8a;color:#fff}
+#bg .bb.gone,.blg i.gone{background:#e3e8ef;color:#5b6573}
+#bg .bb.pd{background:#efe8fb;outline:2px dashed var(--warn);outline-offset:-2px}
+.blg{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:14px;color:var(--mute);margin:8px 0 12px}.blg span{display:flex;align-items:center;gap:5px}.blg i{width:14px;height:14px;border-radius:4px}
+</style>`);
 function bDates(){const t=today(),L=[...new Set([...[t],...DAYS.map(d=>d[1]),...[...orders,...waits].map(o=>o.date).filter(d=>d&&d>=t)])].sort();if(!L.includes(bD))bD=t>=DAYS[0][1]||[...orders,...waits].some(o=>o.date===t)?t:DAYS[0][1];$('bd').innerHTML=L.map(d=>`<option value="${esc(d)}">${d===t?'今天 ':''}${esc(dShow(d))}</option>`).join('');$('bd').value=bD}
 const find=id=>orders.find(x=>x.id===id)||waits.find(x=>x.id===id);
 const wtime=o=>o.time||(o.date===today()?nowt():'');
@@ -590,7 +628,7 @@ function board(){bDates();waitRows();for(const b of $('bb').children)press(b,b.d
  const tb=o=>[...new Set(toks(o.table).map(base))],grp=Object.fromEntries(all.map(t=>[t,[t]]));for(const o of L){const T=tb(o);if(T.length<2)continue;const u=[...new Set(T.flatMap(t=>grp[t]))];for(const t of u)grp[t]=u}
  const rect=G=>{const R=G.map(t=>pos[t]>>2),C=G.map(t=>pos[t]%4),r0=Math.min(...R),c0=Math.min(...C),h=Math.max(...R)-r0+1,w=Math.max(...C)-c0+1;return{r0,c0,h,w,ok:h*w===G.length}};
  const boxes=[];for(const G of new Set(Object.values(grp))){if(rect(G).ok)boxes.push(G);else{const used=new Set;for(const o of L){const T=tb(o);if(T.length>1&&G.includes(T[0])&&rect(T).ok&&!T.some(t=>used.has(t))&&!L.some(x=>x!==o&&tb(x).length>1&&tb(x).some(t=>T.includes(t))&&!tb(x).every(t=>T.includes(t)))){T.forEach(t=>used.add(t));boxes.push(T)}}for(const t of G)if(!used.has(t))boxes.push([t])}}
- $('bg').style.gridTemplateColumns='repeat(4,minmax(0,1fr))';$('bg').innerHTML=boxes.map(G0=>{const G=[...G0].sort((a,b)=>pos[a]-pos[b]),q=rect(G),m=G.length>1,mine=L.filter(o=>tb(o).some(t=>G.includes(t)));return`<div class="tbx${m?' mg':isR(bB,G[0])?' rd':''}" data-t2="${esc(G.join('+'))}" data-w="${q.w}" data-h="${q.h}" style="grid-area:${q.r0+1}/${q.c0+1}/span ${q.h}/span ${q.w}"><p>${esc(G.join(' + '))}${m?'<small>併桌</small>':capT(G[0])<1/0?`<small>${capT(G[0])} 人桌</small>`:''}${!m&&bB===OPT.branch[1]&&/^C[12]$/.test(G[0])?'<small>包廂</small>':''}</p>${(()=>{const ck=(o,lb)=>{const T=tb(o),inn=T.filter(t=>G.includes(t));return chip(o,T.length>1?T.join('+'):T[0],lb||(m&&inn.length<G.length?inn.join('+'):!m&&T.length>1?'併'+T.filter(t=>t!==G[0]).join('+'):''))},full=mine.filter(o=>!m||G.every(t=>tb(o).includes(t))),part=mine.filter(o=>!full.includes(o));if(!part.length||q.h>1)return mine.map(o=>ck(o)).join('');const mt=o=>o.time?mins(o.time):9999,rows=[];for(const o of [...part].sort((x,y)=>mt(x)-mt(y))){const T=tb(o).filter(t=>G.includes(t)),r=rows.find(r=>Math.abs(mt(o)-r.t)<90&&!T.some(t=>r.m[t]));if(r)T.forEach(t=>r.m[t]=o);else rows.push({t:mt(o),m:Object.fromEntries(T.map(t=>[t,o]))})}return[...full.map(o=>({t:mt(o),h:ck(o)})),...rows.map(r=>({t:r.t,h:`<div class="spl" style="grid-template-columns:repeat(${G.length},minmax(0,1fr))">${G.map(t=>{const o=r.m[t];return o?ck(o,t):`<span class="emp">${esc(t)}<br>空著</span>`}).join('')}</div>`}))].sort((x,y)=>x.t-y.t).map(x=>x.h).join('')})()}</div>`}).join('');
+ bgDraw({boxes,pos,rect,tb,L,capT});
  $('bun').hidden=!un.length;$('bu').innerHTML=un.map(o=>chip(o)).join('');const tw=orders.filter(o=>o.branch===bB&&o.date===bD&&o.slot===bS&&isO(o)).sort((a,b)=>tkey(a).localeCompare(tkey(b)));$('bot').textContent=ON;$('boc').textContent=tw.length?`${bS}共 ${tw.length} 組`:'';$('bout').innerHTML=[...new Set(tw.map(o=>o.time||''))].map(t=>{const G=tw.filter(o=>(o.time||'')===t);return`<div class="ot"><p><b>${esc(t||'未定')}</b><span class="${oMax(bB)&&G.length>=oMax(bB)?'ful':''}">${G.length}${oMax(bB)?'／'+oMax(bB):''} 組${oMax(bB)&&G.length>=oMax(bB)?' 已滿':''}</span></p><div>${G.map(o=>`<button data-bo="${esc(o.id)}">${o.mode==='外送'?'外送・':''}${esc(o.name||'未填')}</button>`).join('')}</div></div>`}).join('')||`<p class="hint">這個時段沒有${ON}</p>`;const cx=cxl.filter(o=>o.branch===bB&&o.date===bD&&o.slot===bS);$('bcn').hidden=!cx.length;$('bc').innerHTML=cx.map(o=>`<div><span>${esc(o.time)} ${esc(o.name||'未填')}・${isO(o)?o.mode:size(o)+' 位'}</span><button data-undo="${esc(o.id)}">恢復訂位</button></div>`).join('');sheet()}
 let dg=null,noClick=false,sw=null;
 const swapT=(o,from,to)=>{const L=toks(o.table).filter(t=>base(t)!==from&&t!==to);return[...L,to].join('+')};
@@ -630,7 +668,7 @@ const holC=()=>({w:caps.hol?.w?caps.hol.w.map(Number):[0,6],x:(caps.hol?.x||[]).
 const cap=()=>DAILY&&!isHol(S.date)?{}:caps['b'+OPT.branch.indexOf(S.branch)]||{};
 const DEF={b0:'A1=4 A2=4 A3=4 Y1=4 Y2=4 Y3=4 C1=8 C2=5 C3=8 O1=4 O2=4 O3=4 O4=5 O5=2 A1+Y1=9 Y2+C2=10 A3+Y3=9',
 b1:'O1=4 O2=4 O3=4 O4=2 O5=2 A1=2 A2=2 A3=2 A4=2 B1=2 B3=4 B5=4 B7=4 C1=6 C2=6 V1=8 A1+A2=4 A3+A4=4'};
-const LAY={b0:'A1 Y1 C1 O1 A2 Y2 C2 O2 A3 Y3 C3 O3 - - - O4 - - - O5'.split(' '),b1:'O1 O2 O3 - O4 O5 - B1 A1 A2 - B3 A3 A4 C1 B5 V1 - C2 B7'.split(' ')};
+const LAY={b0:'A1 Y1 C1 O1 A2 Y2 C2 O2 A3 Y3 C3 O3 - - O5 O4'.split(' '),b1:'O1 O2 O3 - O4 O5 - B1 A1 A2 - B3 A3 A4 C1 B5 V1 - C2 B7'.split(' ')};
 const RND={},isR=(b,t)=>!!RND['b'+OPT.branch.indexOf(b)]?.includes(t);
 const base=t=>t.replace(/拆$/,'');
 const toks=t=>[...new Set(String(t||'').toUpperCase().split(/[+＋、,，\s]+/).filter(Boolean))];

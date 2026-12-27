@@ -255,7 +255,7 @@ export class Store {
     if (p.startsWith('cp/')) return this.cloud(q, u, p.slice(3));
     if (post || p === 'ws') { const o = q.headers.get('origin'); if (o && new URL(o).host !== u.host) return err('不允許', 403); }
     let B = {};
-    if (post) { if (!/application\/json/.test(q.headers.get('content-type') || '')) return err('格式不對', 415); const t = await q.text(); if (t.length > (p === 'read' || p === 'readtr' ? 4e6 : p === 'ny' ? 1.5e6 : 4e5)) return err('資料太大', 413); try { B = JSON.parse(t) || {}; } catch { return err('格式不對'); } }
+    if (post) { if (!/application\/json/.test(q.headers.get('content-type') || '')) return err('格式不對', 415); const t = await q.text(); if (t.length > (p === 'read' || p === 'readtr' ? 4e6 : p === 'ny' || p === 'pic' ? 1.5e6 : 4e5)) return err('資料太大', 413); try { B = JSON.parse(t) || {}; } catch { return err('格式不對'); } }
 
     // ---- 客人 ----
     if (p === 'slots' && !post) {
@@ -318,7 +318,7 @@ export class Store {
       if (R.M === '外帶') { const hd = o => (o.sets || []).reduce((a, x) => a + (x.def?.dr || 0), 0), used = this.col('orders').filter(o => !o.cancel && o.mode === '外帶' && o.branch === R.br && o.date === R.d && o.time === R.t).reduce((a, o) => a + hd(o), 0), me = R.sets.reduce((a, x) => a + x.def.dr, 0); if (used + me > 32) return err(`這天 ${R.t} 的外帶已經接滿了${used < 32 ? `（只剩 ${32 - used} 人份）` : ''}，請用 LINE 跟店家問其他時間`, 409); }
       if (mine.length >= 5) return err('這支電話已經有 5 筆年菜訂單，要再訂請用 LINE 跟店家說', 409);
       const id = 'n' + (key.replace(/[^\w-]/g, '') || rnd(12)), code = rnd(16);
-      const note = [dogs ? `狗狗 ${dogs} 隻` : '', one(B.note, 150), tax ? '統編 ' + tax : '', carr ? '載具 ' + carr : ''].filter(Boolean).join('、');
+      const note = [one(B.note, 150), tax ? '統編 ' + tax : '', carr ? '載具 ' + carr : ''].filter(Boolean).join('、');
       this.sql.exec('INSERT INTO codes(c,id) VALUES(?,?)', code, id);
       if (pic) this.sql.exec('INSERT INTO kv(k,v) VALUES(?,?) ON CONFLICT(k) DO UPDATE SET v=excluded.v', 'pic/' + id, pic);
       this.put('orders/' + id, { id, table: '', branch: R.br, mode: R.M, name, phone, date: R.d, slot: slotOf(R.t), time: R.t, adult: R.adult, kid: R.kid, source: '網路年菜', sets: R.sets, adds: R.adds, note, ute, tax, carr, dogs, pic: !!pic, deposit: '', last5: l5, stay: 0, left: '', wait: false, pend: true, web: true, ny: true, created: Date.now() });
@@ -382,6 +382,7 @@ export class Store {
       return J({ ok: 1 }, 200, ck(c));
     }
     if (!await this.staff(q)) return err('請先登入', 401);
+    if (p === 'pic' && post) { const id = String(B.id || ''); if (!/^[\w-]{1,40}$/.test(id)) return err('格式不對'); if (B.del) this.sql.exec('DELETE FROM kv WHERE k=?', 'pic/' + id); else { if (typeof B.pic !== 'string' || B.pic.length > 1.4e6 || !/^data:image\/jpeg;base64,[A-Za-z0-9+/]+=*$/.test(B.pic)) return err('照片格式不對'); this.sql.exec('INSERT INTO kv(k,v) VALUES(?,?) ON CONFLICT(k) DO UPDATE SET v=excluded.v', 'pic/' + id, B.pic.slice(23)); } return J({ ok: true }); }
     if (p === 'pic' && !post) { const r = this.all('SELECT v FROM kv WHERE k=?', 'pic/' + (u.searchParams.get('id') || ''))[0]; if (!r) return err('沒有照片', 404); return new Response(Uint8Array.from(atob(r.v), c => c.charCodeAt(0)), { headers: { 'content-type': 'image/jpeg', 'cache-control': 'private, max-age=3600' } }); }
     if (p === 'me') return J({ ok: 1 }, 200, await this.keep(q));
     if (p === 'push') {

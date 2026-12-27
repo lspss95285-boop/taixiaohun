@@ -161,6 +161,12 @@ export class Store {
       if (bk.length) this.sql.exec('INSERT INTO docs(path,data,at) VALUES(?,?,?) ON CONFLICT(path) DO UPDATE SET data=excluded.data', 'trash/t1225', JSON.stringify({ list: bk }), Date.now());
       this.sql.exec("INSERT INTO kv(k,v) VALUES('rmt1225','1')");
     }
+    if (!this.all("SELECT 1 x FROM kv WHERE k='rm1330'")[0]) {
+      // 客人網路訂位拿掉 13:30（時間表在「更多 → 時間」）
+      const dn = this.get('take/dine');
+      this.put('take/dine', { list: Array.isArray(dn?.list) ? dn.list.filter(t => t !== '13:30') : ['11:00', '11:30', '12:00', '12:30', '13:00', '17:30', '18:00', '18:30', '19:00', '19:30', '20:00'] });
+      this.sql.exec("INSERT INTO kv(k,v) VALUES('rm1330','1')");
+    }
     this.P = {}; // 出單機最後一次來報到的時間和狀態
   }
   all(q, ...a) { return this.sql.exec(q, ...a).toArray(); }

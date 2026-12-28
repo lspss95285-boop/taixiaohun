@@ -378,7 +378,7 @@ export class Store {
         Object.assign(o, { pplReq: same ? null : { adult: ad, kid: kd, at: Date.now() }, pplNo: false }); this.put('orders/' + r.id, o);
         if (!same) this.ctx.waitUntil(this.tell(u.origin, `客人想改人數：${o.name} ${(o.adult || 0) + (o.kid || 0)} → ${ad + kd} 位`, when(o) + '，請確認', 'p' + r.id));
       }
-      return J({ state: o.gc || o.cancel && !o.rej && !o.wait ? 'mine' : o.cancel ? 'no' : o.wait ? 'list' : o.pend ? 'wait' : 'ok', branch: o.branch, date: o.date, time: o.time, adult: o.adult, kid: o.kid, req: o.pplReq ? { a: o.pplReq.adult, k: o.pplReq.kid || 0 } : null, pno: !!o.pplNo, name: o.name, note: o.note || '', mode: o.mode, addr: o.addr || '', fee: +o.dfee || 0, items: (o.adds || []).filter(a => a.name).map(a => ({ n: a.name, q: a.qty, p: +a.price || 0, sp: a.sp || '' })) });
+      return J({ state: o.gc || o.cancel && !o.rej && !o.wait ? 'mine' : o.cancel ? 'no' : o.wait ? 'list' : o.pend ? 'wait' : 'ok', branch: o.branch, date: o.date, time: o.time, adult: o.adult, kid: o.kid, req: o.pplReq ? { a: o.pplReq.adult, k: o.pplReq.kid || 0 } : null, pno: !!o.pplNo, name: o.name, note: o.note || '', mode: o.mode, addr: o.addr || '', fee: +o.dfee || 0, items: (o.adds || []).filter(a => a.name).map(a => ({ n: a.name, q: a.qty, p: +a.price || 0, sp: a.sp || '' })), sets: o.mode === '內用' ? dsShow(o) : [], msg: o.smsg || '' });
     }
 
     if (p === 'ics' && !post) {
@@ -393,11 +393,11 @@ export class Store {
       const t0 = now(), Q = b => this.col('orders').filter(o => o.wait && !o.cancel && !o.wl && o.branch === BR[b] && o.date === t0.day).sort((a, b) => a.created - b.created);
       const c = post ? B.c : u.searchParams.get('c');
       if (c) {
-        const r = /^[\w-]{10,40}$/.test(c) && this.all('SELECT id FROM codes WHERE c=?', c)[0]; let o = r && this.get('orders/' + r.id); if (!o || !o.wq) return err('找不到這筆候位', 404);
-        if (post && B.cancel && o.wait && !o.cancel) { o = { ...o, cancel: true, gc: true }; this.put('orders/' + r.id, o); }
+        const r = /^[\w-]{10,40}$/.test(c) && this.all('SELECT id FROM codes WHERE c=?', c)[0]; let o = r && this.get('orders/' + r.id); const bk = !!o && !o.wq && o.mode === '內用'; if (!o || !(o.wq || bk)) return err('找不到這筆候位', 404);
+        if (post && B.cancel && o.wq && o.wait && !o.cancel) { o = { ...o, cancel: true, gc: true }; this.put('orders/' + r.id, o); }
         // 客人自己改人數（入座前）
         if (post && B.ppl) {
-          if (!o.wait || o.cancel || o.date !== t0.day) return err('已經入座或取消了，要改人數請找店員', 409);
+          if (bk || !o.wait || o.cancel || o.date !== t0.day) return err('已經入座或取消了，要改人數請找店員', 409);
           const ad = Math.floor(+B.adult) || 0, kd = Math.floor(+B.kid) || 0;
           if (ad < 1 || ad > 30 || kd < 0 || kd > 20) return err('人數不對，請再選一次');
           // 先送給店員確認，店員同意才改
@@ -405,14 +405,15 @@ export class Store {
         }
         // 候位時先點餐（入座前都可以改）
         if (post && (Array.isArray(B.adds) || Array.isArray(B.sets))) {
-          if (!o.wait || o.cancel || o.date !== t0.day) return err('已經入座或取消了，要點餐請找店員', 409);
+          if (bk ? o.cancel || o.date < t0.day : !o.wait || o.cancel || o.date !== t0.day) return err(bk ? '這筆訂位已經取消或過了，要點餐請用 LINE 問店家' : '已經入座或取消了，要點餐請找店員', 409);
           const food = this.food(BR.indexOf(o.branch), true), adds = [];
           for (const x of (B.adds || []).slice(0, 40)) { const nm = one(x?.n, 40), qty = Math.floor(+x?.q) || 0; if (!nm || qty < 1) continue; if (qty > 30) return err('數量太多了，請找店員'); if (!food.has(nm)) return err(`「${nm}」剛剛售完了，請換一樣`, 409); adds.push({ name: nm, price: String(food.get(nm)), qty, sp: '' }); }
           const bi = BR.indexOf(o.branch), [DR, IC] = this.dsPick(bi); const sr = dsBuild(B.sets || [], false, new Set(DR), new Set(IC.map(x => x[0]))); if (sr.e) return err(sr.e, 409);
           o = { ...o, adds, sets: sr.l, pre: adds.length || sr.l.length ? Date.now() : 0 }; this.put('orders/' + r.id, o);
         }
+        if (bk) return J({ state: o.cancel || o.date < t0.day ? 'bkno' : 'bk', branch: o.branch, name: o.name, date: o.date, time: o.time, n: (o.adult || 0) + (o.kid || 0), adult: o.adult || 0, kid: o.kid || 0, msg: o.smsg || '', adds: (o.adds || []).map(x => ({ n: x.name, q: x.qty, p: +x.price || 0 })), sets: dsShow(o) });
         const L = Q(BR.indexOf(o.branch)), i = L.findIndex(x => x.id === r.id);
-        return J({ state: o.gc ? 'mine' : o.cancel ? 'no' : !o.wait ? 'in' : o.date < t0.day ? 'old' : o.call ? 'call' : 'wait', ahead: Math.max(0, i), branch: o.branch, name: o.name, n: (o.adult || 0) + (o.kid || 0), adult: o.adult || 0, kid: o.kid || 0, req: o.pplReq ? o.pplReq.adult + (o.pplReq.kid || 0) : 0, pno: !!o.pplNo, adds: (o.adds || []).map(x => ({ n: x.name, q: x.qty, p: +x.price || 0 })), sets: dsShow(o) });
+        return J({ msg: o.smsg || '', state: o.gc ? 'mine' : o.cancel ? 'no' : !o.wait ? 'in' : o.date < t0.day ? 'old' : o.call ? 'call' : 'wait', ahead: Math.max(0, i), branch: o.branch, name: o.name, n: (o.adult || 0) + (o.kid || 0), adult: o.adult || 0, kid: o.kid || 0, req: o.pplReq ? o.pplReq.adult + (o.pplReq.kid || 0) : 0, pno: !!o.pplNo, adds: (o.adds || []).map(x => ({ n: x.name, q: x.qty, p: +x.price || 0 })), sets: dsShow(o) });
       }
       if (!post && u.searchParams.get('m') !== null) {
         const b = +u.searchParams.get('m'); if (!BR[b]) return err('請重新掃描 QR'); const f = this.food(b, true), M = {};

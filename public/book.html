@@ -77,8 +77,8 @@ const cDay=()=>{if(nowt()<'05:00'){const d=new Date(today()+'T12:00');d.setDate(
 const cWho=()=>{try{return localStorage.getItem('tai-cwho')||''}catch{return''}};
 const cNew=()=>({rev:'',by:cWho(),tr:[],ex:[],note:'',memo:''}),sumA=L=>(L||[]).reduce((n,x)=>n+num(x.a),0);
 const cCalc=s=>{const rev=num(s.rev),tr=sumA(s.tr),ex=sumA(s.ex),cash=rev-tr,left=cash-ex;return{rev,tr,ex,cash,left,sum:left+tr}};
-function cLoad(){let d=null;try{d=JSON.parse(localStorage.getItem('tai-close-'+cK()))}catch{}cDirty=!!d;cS={...cNew(),...JSON.parse(JSON.stringify(d||CL[cK()]||{}))};if(!cS.ex.length)cS.ex=[{n:'',a:''}];const t=sumA(cS.tr);cS.tr=[{n:'',a:t?String(t):''}]}
-const cKeep=()=>{cDirty=true;try{localStorage.setItem('tai-close-'+cK(),JSON.stringify(cS))}catch{}};
+function cLoad(){let d=null;try{d=JSON.parse(localStorage.getItem('tai-close-'+cK()))}catch{}const sv=CL[cK()];if(d&&sv){const m=JSON.parse(JSON.stringify(sv));for(const[k,v]of Object.entries(d)){const ok=Array.isArray(v)?v.some(x=>x&&(num(x.a)||String(x.n||'').trim())):String(v??'').trim()!=='';if(ok&&!(k==='by'&&sv.by))m[k]=v}d=m;setTimeout(()=>{try{cAuto()}catch{}},0)}cDirty=!!d;cS={...cNew(),...JSON.parse(JSON.stringify(d||CL[cK()]||{}))};if(!cS.ex.length)cS.ex=[{n:'',a:''}];const t=sumA(cS.tr);cS.tr=[{n:'',a:t?String(t):''}]}
+let cSv='';const cKeep=()=>{cDirty=true;try{localStorage.setItem('tai-close-'+cK(),JSON.stringify(cS))}catch{}};
 const cRow=(x,i)=>`<div class="crw cex"><input data-r="ex" data-i="${i}" data-f="n" value="${esc(x.n)}" maxlength="20" placeholder="買什麼" aria-label="支出項目"><input class="v" data-r="ex" data-i="${i}" data-f="a" inputmode="numeric" value="${esc(x.a)}" placeholder="0" aria-label="金額"><button data-c="rm" data-k="ex" data-i="${i}" aria-label="刪除這筆">✕</button></div>`;
 function clsUI(){if(tab!=='C')return;if(!cD)cD=cDay();if(!cS)cLoad();const s=cS;cAsk=false;
  $('close').innerHTML=`<div class="in" style="padding-top:16px"><div class="seg two">${OPT.branch.map(b=>`<button data-c="b" data-v="${esc(b)}" aria-pressed="${b===cB}">${esc(b)}</button>`).join('')}</div>
@@ -203,7 +203,7 @@ $('tabY').onclick=()=>show('Y');
 // ---- 帳本自己的部分 ----
 clsUI();
 (async()=>{DL=await claude.use('downloads');db=await claude.use('db');state='ok';
- db.collection('close').onSnapshot(s=>{CL=Object.fromEntries(s.docs.map(x=>[x.id,x.data()]));if(tab==='C'&&!cDirty&&!$('close').contains(document.activeElement)){cS=null;clsUI()}else if(tab!=='C'&&!cDirty)cS=null;moR()},()=>{});
+ db.collection('close').onSnapshot(s=>{CL=Object.fromEntries(s.docs.map(x=>[x.id,x.data()]));const sv=CL[cK()],nw=sv&&JSON.stringify(sv)!==cSv;cSv=sv?JSON.stringify(sv):'';if(tab==='C'&&(!cDirty||nw)&&!$('close').contains(document.activeElement)){cS=null;clsUI()}else if(tab!=='C'&&(!cDirty||nw))cS=null;moR()},()=>{});
  db.collection('slip').onSnapshot(s=>{MO=Object.fromEntries(s.docs.map(x=>[x.id,x.data()]));if(moCols()&&tab==='Y')moUI();else moR()},()=>{});})();
 
 }

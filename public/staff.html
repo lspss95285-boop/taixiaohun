@@ -648,8 +648,8 @@ const seat=(f,d=S.date)=>orders.filter(o=>o.id!==S.id&&o.mode==='內用'&&o.bran
 const holC=()=>({w:caps.hol?.w?caps.hol.w.map(Number):[0,6],x:(caps.hol?.x||[]).map(String)}),isHol=d=>{if(!d)return false;const h=holC();return h.x.includes(d)||h.w.includes(new Date(d+'T00:00').getDay())};
 const cap=()=>DAILY?{}:caps['b'+OPT.branch.indexOf(S.branch)]||{};
 const DEF={b0:'A1=4 A2=4 A3=4 Y1=4 Y2=4 Y3=4 C1=8 C2=5 C3=8 O1=4 O2=4 O3=4 O4=5 O5=2 A1+Y1=9 Y2+C2=10 A3+Y3=9',
-b1:'O1=4 O2=4 O3=4 O4=2 O5=2 A1=2 A2=2 '+(DAILY?'':'A3=2 A4=2 ')+'B1=2 B3=4 B5=4 B7=4 C1=6 C2=6 V1=8 A1+A2=4'+(DAILY?'':' A3+A4=4')};
-const LAY={b0:'A1 Y1 C1 O1 A2 Y2 C2 O2 A3 Y3 C3 O3 - - O5 O4'.split(' '),b1:'O1 O2 O3 - O4 O5 - B1 A1 A2 - B3 - - C1 B5 V1 - C2 B7'.split(' ')};
+b1:'O1=4 O2=4 O3=4 O4=2 O5=2 A1=2 A2=2 '+'A3=2 A4=2 '+'B1=2 B3=4 B5=4 B7=4 C1=6 C2=6 V1=8 A1+A2=4'+' A3+A4=4'};
+const LAY={b0:'A1 Y1 C1 O1 A2 Y2 C2 O2 A3 Y3 C3 O3 - - O5 O4'.split(' '),b1:'O1 O2 O3 - O4 O5 - B1 A1 A2 - B3 A3 A4 C1 B5 V1 - C2 B7'.split(' ')};
 const RND={b0:['C1','C3'],b1:['C1','C2','V1']},isR=(b,t)=>!!RND['b'+OPT.branch.indexOf(b)]?.includes(t);
 const base=t=>t.replace(/拆$/,'');
 const toks=t=>[...new Set(String(t||'').toUpperCase().split(/[+＋、,，\s]+/).filter(Boolean))];
@@ -950,7 +950,7 @@ function bgDraw({boxes,pos,rect,tb,L,capT}){const b=OPT.branch.indexOf(bB),used=
    const rows=Array.from({length:q.h},(_,r)=>{const T=Array.from({length:q.w},(_,c)=>at(r,c));let SR=SS.filter(o=>typeof o==='string'?!r:T.some(t=>has(o,t)));if(SR.length===1&&typeof SR[0]==='object'&&bLate(SR[0]))SR=[null,SR[0]];while(SR.length<2)SR.push(null);
     const cells=SR.map((o,k)=>{if(typeof o==='string')return r?`<div class="sl mc" style="grid-row:${k+1};grid-column:1/span ${q.w}"></div>`:`<div class="sl mc" style="grid-row:${k+1};grid-column:1/span ${q.w}">${o}</div>`;
      return T.map((t,c)=>{const on=has(o,t),f=on?tb(o).join('+'):'',eq=on&&c<q.w-1&&has(o,T[c+1])?'<i class="meq">＝</i>':'';return`<div class="sl mc" style="grid-row:${k+1};grid-column:${c+1}">${on?(first(o)===t?chip(o,f,''):mini(o,f)):''}${eq}</div>`}).join('')}).join('');
-    const down=r<q.h-1&&SS.some(o=>T.some((t,c)=>has(o,t)&&has(o,at(r+1,c))));
+    const down=q.w<2&&r<q.h-1&&SS.some(o=>T.some((t,c)=>has(o,t)&&has(o,at(r+1,c))));
     return`<div class="mrw"><p class="tl">${T.filter(Boolean).map(esc).join('<br>')}</p><div class="bx mbx" style="grid-template-columns:repeat(${q.w},minmax(0,1fr));grid-template-rows:repeat(${SR.length},minmax(58px,1fr))">${cells}</div>${down?'<i class="mvq">＝</i>':''}</div>`}).join('');
    return`<div class="tbx mg mg2" data-t2="${esc(G.join('+'))}" data-w="${q.w}" data-h="${q.h}" style="grid-area:${q.r0+1}/${q.c0+1}/span ${q.h}/span ${q.w}">${rows}</div>`}
   return`<div class="tbx${m?' mg':''}" data-t2="${esc(G.join('+'))}" data-w="${q.w}" data-h="${q.h}" style="grid-area:${q.r0+1}/${q.c0+1}/span ${q.h}/span ${q.w}"><p class="tl">${G.map(esc).join('<br>')}${m?'<small>併</small>':capT(G[0])<1/0?`<small>${capT(G[0])}人</small>`:''}</p><div class="bx">${C.map(x=>`<div class="sl">${x===''&&m?`<div class="spl ept" style="grid-template-columns:repeat(${q.w},minmax(0,1fr));grid-template-rows:repeat(${q.h},minmax(0,1fr))">${G.map(t=>`<span style="grid-area:${Math.floor(pos[t]/4)-q.r0+1}/${pos[t]%4-q.c0+1}"></span>`).join('')}</div>`:x}</div>`).join('')}</div></div>`});

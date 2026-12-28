@@ -167,6 +167,12 @@ export class Store {
       this.put('take/dine', { list: Array.isArray(dn?.list) ? dn.list.filter(t => t !== '13:30') : ['11:00', '11:30', '12:00', '12:30', '13:00', '17:30', '18:00', '18:30', '19:00', '19:30', '20:00'] });
       this.sql.exec("INSERT INTO kv(k,v) VALUES('rm1330','1')");
     }
+    if (!this.all("SELECT 1 x FROM kv WHERE k='go1a34'")[0]) {
+      // 新竹三民店開放網路訂位，平常也有 A3、A4
+      const w = this.get('take/web'); if (w?.list) this.put('take/web', { ...w, list: w.list.filter(x => x !== '1|all|停') });
+      const c = this.get('caps/b1'); if (c?.tb && !/(^|\s)A3=/.test(c.tb)) this.put('caps/b1', { ...c, tb: String(c.tb).trim() + ' A3=2 A4=2 A3+A4=4' });
+      this.sql.exec("INSERT INTO kv(k,v) VALUES('go1a34','1')");
+    }
     this.P = {}; // 出單機最後一次來報到的時間和狀態
   }
   all(q, ...a) { return this.sql.exec(q, ...a).toArray(); }

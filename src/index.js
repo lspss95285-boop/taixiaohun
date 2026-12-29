@@ -528,6 +528,7 @@ export class Store {
     }
     if (p === 'write' && post) {
       if (!PATH.test(B.path || '') || !LEDGER(B.path)) return err('路徑不對');
+      if (/^close\//.test(B.path) && !(B.op === 'set' && +B.data?.cv >= 2)) return err('帳本是舊版的畫面，請把帳本關掉再重新打開', 409); // 舊版畫面會拿手機草稿蓋掉結帳
       if (B.op === 'delete') this.put(B.path, null); else if (B.op === 'set' && B.data && typeof B.data === 'object' && !Array.isArray(B.data)) this.put(B.path, B.data); else return err('格式不對');
       return J({ ok: 1 });
     }

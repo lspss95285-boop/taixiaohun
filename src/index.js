@@ -173,6 +173,12 @@ export class Store {
       const c = this.get('caps/b1'); if (c?.tb && !/(^|\s)A3=/.test(c.tb)) this.put('caps/b1', { ...c, tb: String(c.tb).trim() + ' A3=2 A4=2 A3+A4=4' });
       this.sql.exec("INSERT INTO kv(k,v) VALUES('go1a34','1')");
     }
+    if (!this.all("SELECT 1 x FROM kv WHERE k='fix1229'")[0]) {
+      // 12/29 竹北結帳被手機舊草稿 5000 蓋掉，老闆同意照欣傳的數字補回去
+      const k = 'close/0-2026-12-29', c = this.get(k);
+      if (c && String(c.rev) === '5000') this.put(k, { ...c, rev: '34232', tr: [{ n: '', a: '27716' }], ex: [{ n: '支出', a: '2870' }, { n: '支出', a: '3500' }], at: Date.now(), cv: 2 });
+      this.sql.exec("INSERT INTO kv(k,v) VALUES('fix1229','1')");
+    }
     this.P = {}; // 出單機最後一次來報到的時間和狀態
   }
   all(q, ...a) { return this.sql.exec(q, ...a).toArray(); }

@@ -217,7 +217,7 @@ clsUI();
  db.collection('slip').onSnapshot(s=>{MO=Object.fromEntries(s.docs.map(x=>[x.id,x.data()]));if(moCols()&&tab==='Y')moUI();else moR()},()=>{});})();
 
 // 跟客人頁一樣的黃色＋深咖啡，右上放 logo
-document.head.insertAdjacentHTML('beforeend','<style>:root,:root[data-theme=light],:root[data-theme=dark]{--bg:#fbf8f1!important;--ink:#2a1d14!important;--mute:#6b5a48!important;--strip:#fff1cc!important;--line:#e2cf9f!important;--red:#3b2a1c!important;--fill:#3b2a1c!important;--card:#fffdf8!important;--edge:#eadcb8!important}header{background:#ffc93c!important;color:#2a1d14!important}header p{color:#5a4632!important}header .in{position:relative}header .in::after{content:"";position:absolute;left:0;top:2px;width:56px;height:56px;border-radius:50%;background:#fff url(/logo-a.jpg) center/86% no-repeat;pointer-events:none}header .in>h1,header .in>p{padding-left:66px}header .in>h1:first-child{min-height:58px;display:flex;align-items:center}header nav button{background:#ecb32a!important;color:#2a1d14!important}header nav button[aria-pressed=true]{background:var(--bg)!important;color:var(--red)!important}</style>');
+document.head.insertAdjacentHTML('beforeend','<style>:root,:root[data-theme=light],:root[data-theme=dark]{--bg:#fbf8f1!important;--ink:#2a1d14!important;--mute:#6b5a48!important;--strip:#fff1cc!important;--line:#e2cf9f!important;--red:#3b2a1c!important;--fill:#3b2a1c!important;--card:#fffdf8!important;--edge:#eadcb8!important}header{background:#ffc93c!important;color:#2a1d14!important}header p{color:#5a4632!important}header .in{position:relative}header nav button{background:#ecb32a!important;color:#2a1d14!important}header nav button[aria-pressed=true]{background:var(--bg)!important;color:var(--red)!important}</style>');
 
 }
 </script></body></html>

@@ -22,6 +22,20 @@ const CLOSE12 = [[1,36501,11536,16623],[2,24306,6454,3549],[3,34784,20614,0],[4,
 // 帳本用專屬連結打開，這裡只放連結鑰匙的雜湊
 const BOOK = '1b02f63b2a0dd6f714f712d5cfc78ff4ddfbd5836548fe47ea040877bfd16dbd';
 // 帳本的資料：只給帳本登入的人，店員頁拿不到也改不了
+// 訂單修改紀錄：誰、什麼時候、改了什麼
+const HF = [['name', '姓名'], ['phone', '電話'], ['date', '日期'], ['time', '時間'], ['adult', '大人'], ['kid', '小孩'], ['chair', '兒童椅'], ['dog', '寵物'], ['table', '桌號'], ['branch', '分店'], ['mode', '方式'], ['note', '備註'], ['addr', '地址'], ['deposit', '已收'], ['dfee', '外送費']];
+const hv = v => v === undefined || v === null || v === '' || v === 0 || v === false ? '' : String(v);
+function histAdd(was, o, who) {
+  if (!was || !o) return o; const c = [];
+  for (const [k, n] of HF) if (hv(was[k]) !== hv(o[k])) c.push(hv(was[k]) && hv(o[k]) ? `${n} ${hv(was[k]).slice(0, 20)}→${hv(o[k]).slice(0, 20)}` : hv(o[k]) ? `${n} ${hv(o[k]).slice(0, 20)}` : `拿掉${n}`);
+  if (JSON.stringify(was.adds || []) !== JSON.stringify(o.adds || []) || JSON.stringify(was.sets || []) !== JSON.stringify(o.sets || [])) c.push('改了餐點');
+  if (!was.seat && o.seat) c.push('入座'); if (was.seat && !o.seat) c.push('取消入座');
+  if (!was.left && o.left) c.push('離開'); if (was.left && !o.left) c.push('取消離開');
+  if (!was.cancel && o.cancel) c.push(o.rej ? '婉拒' : o.ns ? '放鳥' : '取消'); if (was.cancel && !o.cancel) c.push('恢復訂單');
+  if (was.pend && !o.pend && !o.cancel) c.push('確認訂單');
+  if (!c.length) return { ...o, hist: was.hist || o.hist || [] };
+  return { ...o, hist: [...(was.hist || []), { w: who, t: Date.now(), c: c.join('、') }].slice(-30) };
+}
 const LEDGER = p => /^(close|slip)\//.test(p), BKEEP = 180 * 86400, bck = (c, a = BKEEP) => ({ 'set-cookie': `bid=${c}; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=${a}` });
 const PATH = /^[a-z]{2,8}\/[A-Za-z0-9_\-]{1,200}$/;
 
@@ -517,8 +531,8 @@ export class Store {
       if (!PATH.test(B.path || '') || LEDGER(B.path)) return err('路徑不對');
       const ok = B.data && typeof B.data === 'object' && !Array.isArray(B.data), od = B.path.startsWith('orders/'), was = od && this.get(B.path);
       if (B.op === 'delete') this.put(B.path, null);
-      else if (B.op === 'set' && ok) this.put(B.path, { ...B.data, ...(was?.pr ? { pr: was.pr, prAt: was.prAt } : {}), ...(od ? (was ? { by: was.by || B.data.by || '', eby: who, ebyAt: Date.now() } : { by: who }) : {}) }); // 出過的單不會因為修改而忘記；記下誰登記、誰改的
-      else if (B.op === 'update' && ok) { const o = this.get(B.path); if (!o) return err('這筆資料已經不在了', 404); this.put(B.path, { ...o, ...B.data }); }
+      else if (B.op === 'set' && ok) { const nw = { ...B.data, ...(was?.pr ? { pr: was.pr, prAt: was.prAt } : {}), ...(od ? (was ? { by: was.by || B.data.by || '', eby: who, ebyAt: Date.now() } : { by: who }) : {}) }; this.put(B.path, od && was ? histAdd(was, nw, who) : nw); } // 出過的單不會因為修改而忘記；記下誰登記、誰改的
+      else if (B.op === 'update' && ok) { const o = this.get(B.path); if (!o) return err('這筆資料已經不在了', 404); this.put(B.path, od ? histAdd(o, { ...o, ...B.data }, who) : { ...o, ...B.data }); }
       else return err('格式不對');
       if (was) this.vacate(u.origin, was, this.get(B.path));
       return J({ ok: 1 });

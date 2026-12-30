@@ -69,6 +69,7 @@ export class Store {
     this.ctx = ctx; this.env = env; this.sql = ctx.storage.sql;
     this.sql.exec('CREATE TABLE IF NOT EXISTS docs(path TEXT PRIMARY KEY, data TEXT NOT NULL, at INTEGER NOT NULL)');
     this.sql.exec('CREATE TABLE IF NOT EXISTS sess(id TEXT PRIMARY KEY, exp INTEGER NOT NULL)');
+    try { this.sql.exec("ALTER TABLE sess ADD COLUMN who TEXT DEFAULT ''"); } catch {} // 每個員工自己的密碼，登入後知道是誰
     this.sql.exec('CREATE TABLE IF NOT EXISTS bsess(id TEXT PRIMARY KEY, exp INTEGER NOT NULL)');
     this.sql.exec('CREATE TABLE IF NOT EXISTS hits(k TEXT NOT NULL, at INTEGER NOT NULL)');
     this.sql.exec('CREATE TABLE IF NOT EXISTS codes(c TEXT PRIMARY KEY, id TEXT NOT NULL)');
@@ -283,8 +284,10 @@ export class Store {
   async staff(q) {
     await this.pwc();
     const c = /(?:^|;\s*)sid=([\w-]+)/.exec(q.headers.get('cookie') || '')?.[1]; if (!c) return false;
-    return !!this.all('SELECT 1 x FROM sess WHERE id=? AND exp>?', await sha(c), Date.now())[0];
+    const r = this.all('SELECT who FROM sess WHERE id=? AND exp>?', await sha(c), Date.now())[0]; return r ? (r.who || '老闆') : false;
   }
+  users() { try { return JSON.parse(this.all("SELECT v FROM kv WHERE k='users'")[0]?.v || '[]'); } catch { return []; } }
+  setUsers(L) { this.sql.exec("INSERT INTO kv(k,v) VALUES('users',?) ON CONFLICT(k) DO UPDATE SET v=excluded.v", JSON.stringify(L)); }
   day(b, d) { return this.col('orders').filter(o => o.mode === '內用' && o.branch === BR[b] && o.date === d && !o.cancel && !o.wait); }
   free(b, d, n) {
     const caps = Object.fromEntries(this.col('caps').map(x => [x.id, x]));
@@ -455,13 +458,31 @@ export class Store {
     if (p === 'login' && post) {
       const pw = one(this.env.STAFF_PASSWORD, 200); if (!pw) return err('網站還沒設定店員密碼，請到 Cloudflare 新增 STAFF_PASSWORD', 503); if (pw.length < 8) return err('店員密碼太短，請到 Cloudflare 改成 8 個字以上', 503);
       if (!this.limit('login:' + ip, 8, 900)) return err('試太多次了，請 15 分鐘後再試', 429);
-      if (await sha('a' + one(B.pw, 200)) !== await sha('a' + pw)) return err('密碼不對', 401);
+      const typed = one(B.pw, 200); let who = '';
+      if (await sha('a' + typed) === await sha('a' + pw)) who = '老闆';
+      else for (const x of this.users()) if (await sha(x.s + typed) === x.h) { who = x.n; break; }
+      if (!who) return err('密碼不對', 401);
       await this.pwc(); const c = rnd(24); this.sql.exec('DELETE FROM sess WHERE exp<?', Date.now());
-      this.sql.exec('INSERT INTO sess(id,exp) VALUES(?,?)', await sha(c), Date.now() + KEEP * 1000); this.sql.exec('DELETE FROM hits WHERE k=?', 'login:' + ip);
+      this.sql.exec('INSERT INTO sess(id,exp,who) VALUES(?,?,?)', await sha(c), Date.now() + KEEP * 1000, who); this.sql.exec('DELETE FROM hits WHERE k=?', 'login:' + ip);
       return J({ ok: 1 }, 200, ck(c));
     }
-    if (!await this.staff(q)) return err('請先登入', 401);
-    if (p === 'me') return J({ ok: 1 }, 200, await this.keep(q));
+    const who = await this.staff(q); if (!who) return err('請先登入', 401);
+    if (p === 'me') return J({ ok: 1, who }, 200, await this.keep(q));
+    if (p === 'users') { // 員工帳號：老闆才能新增、刪除
+      if (who !== '老闆') return err('只有老闆的密碼可以管理員工', 403);
+      let L = this.users();
+      if (post && B.add) {
+        const n = one(B.add.n, 12).trim(), pw2 = one(B.add.pw, 60);
+        if (!n || n === '老闆') return err('請填員工名字'); if (pw2.length < 6) return err('密碼至少 6 個字');
+        if (L.some(x => x.n === n)) return err('已經有這個名字了');
+        if (pw2 === one(this.env.STAFF_PASSWORD, 200)) return err('不能跟老闆的密碼一樣');
+        for (const x of L) if (await sha(x.s + pw2) === x.h) return err('這個密碼別人用過了，換一個');
+        const sl = rnd(12); L.push({ n, s: sl, h: await sha(sl + pw2), at: Date.now() }); this.setUsers(L);
+      } else if (post && B.del) {
+        const n = one(B.del, 12); L = L.filter(x => x.n !== n); this.setUsers(L); this.sql.exec('DELETE FROM sess WHERE who=?', n);
+      }
+      return J({ list: L.map(x => ({ n: x.n, at: x.at })) });
+    }
     if (p === 'push') {
       if (!post) return J({ key: (await this.vapid()).pub });
       let h; try { const e = new URL(B.ep); h = e.protocol === 'https:' && PUSH(e.hostname) && B.ep.length < 1500; } catch {}
@@ -496,7 +517,7 @@ export class Store {
       if (!PATH.test(B.path || '') || LEDGER(B.path)) return err('路徑不對');
       const ok = B.data && typeof B.data === 'object' && !Array.isArray(B.data), od = B.path.startsWith('orders/'), was = od && this.get(B.path);
       if (B.op === 'delete') this.put(B.path, null);
-      else if (B.op === 'set' && ok) this.put(B.path, was?.pr ? { ...B.data, pr: was.pr, prAt: was.prAt } : B.data); // 出過的單不會因為修改而忘記
+      else if (B.op === 'set' && ok) this.put(B.path, { ...B.data, ...(was?.pr ? { pr: was.pr, prAt: was.prAt } : {}), ...(od ? (was ? { by: was.by || B.data.by || '', eby: who, ebyAt: Date.now() } : { by: who }) : {}) }); // 出過的單不會因為修改而忘記；記下誰登記、誰改的
       else if (B.op === 'update' && ok) { const o = this.get(B.path); if (!o) return err('這筆資料已經不在了', 404); this.put(B.path, { ...o, ...B.data }); }
       else return err('格式不對');
       if (was) this.vacate(u.origin, was, this.get(B.path));

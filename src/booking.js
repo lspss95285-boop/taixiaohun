@@ -64,9 +64,9 @@ export function slots({ b, d, n, orders, caps, web = [], dine, ms }) {
   return {
     hol, times: list.filter(t => d > t0.day || mins(t) >= t0.min + LEAD).map(t => {
       const s = slotOf(t), seat = f => O.filter(f).reduce((a, o) => a + size(o), 0);
-      const me = { time: t, adult: n, kid: 0 }, off = web.includes(`${b}|${d}|${s}`), k = x => { const r = fits([...O, ...Array(x).fill(0).map(() => ({ ...me }))], me, T); return r.mine && r.bad <= was && !(num(c.t) && seat(o => o.time === t) + n * (x + 1) > num(c.t)) && !(num(c.s) && seat(o => slotOf(o.time) === s) + n * (x + 1) > num(c.s)); };
+      const me = { time: t, adult: n, kid: 0 }, party = web.includes(`${b}|${d}|包${s}`), off = party || web.includes(`${b}|${d}|${s}`), k = x => { const r = fits([...O, ...Array(x).fill(0).map(() => ({ ...me }))], me, T); return r.mine && r.bad <= was && !(num(c.t) && seat(o => o.time === t) + n * (x + 1) > num(c.t)) && !(num(c.s) && seat(o => slotOf(o.time) === s) + n * (x + 1) > num(c.s)); };
       const ok = !off && k(0);
-      return { t, ok, few: ok && !k(1), full: !off && !ok }; // few：再來一組一樣大的就坐不下了
+      return { t, ok, few: ok && !k(1), full: !off && !ok, ...(party ? { party: 1 } : {}) }; // few：再來一組一樣大的就坐不下了
     })
   };
 }

@@ -3,8 +3,8 @@ export const BR = ['竹北嘉政店', '新竹三民店'];
 export const MAX = 30;       // 超過就請客人用 LINE 問
 export const LEAD = 15;      // 最晚幾分鐘前訂（餐期中也能訂）
 export const DAYS = 30;      // 最多訂到幾天後
-const WEEKDAY = ['11:00', '11:30', '12:00', '12:30', '13:00', '17:30', '18:00', '18:30', '19:00', '19:30', '20:00'];
-export const HOLIDAY = [['11:00', '12:30', '12:40', '13:00', '17:30', '19:00', '19:30'], ['11:30', '11:45', '12:00', '13:00', '13:15', '13:30', '17:30', '19:00', '19:30']];
+const WEEKDAY = ['11:00', '11:30', '12:00', '12:30', '13:00', '13:15', '17:30', '18:00', '18:30', '19:00', '19:30', '20:00'];
+export const HOLIDAY = [['11:00', '12:30', '12:40', '13:00', '13:15', '17:30', '19:00', '19:30'], ['11:30', '11:45', '12:00', '13:00', '13:15', '13:30', '17:30', '19:00', '19:30']];
 const HOL = ['2027-01-01'];
 export const NEWYEAR = ['2027-02-05', '2027-02-10']; // 過年用年菜預訂，這裡不收
 const DEF = ['A1=4 A2=4 A3=4 Y1=4 Y2=4 Y3=4 C1=8 C2=5 C3=8 O1=4 O2=4 O3=4 O4=5 O5=2 A1+Y1=9 Y2+C2=10 A3+Y3=9',
@@ -53,13 +53,16 @@ function fits(list, me, { opts, dur }) {
   return { mine, bad };
 }
 // orders：這間店這一天的內用（沒取消、不是候位）；docs：{caps, web, dine}
+// 中午最晚可以訂的時間：平日兩店 13:15；假日竹北 13:15、新竹 13:30
+export const LAST = (b, hol) => hol && b === 1 ? '13:30' : '13:15';
+export const lunchCap = (L, b, hol) => { const c = LAST(b, hol), o = L.filter(t => t >= '16:00' || t <= c); if (L.some(t => t < '16:00') && !o.includes(c)) o.push(c); return o.sort(); };
 export function slots({ b, d, n, orders, caps, web = [], dine, ms }) {
   const t0 = now(ms), T = tables(b, caps);
   if (d >= NEWYEAR[0] && d <= NEWYEAR[1]) return { why: 'ny', times: [] };
   if (!okDay(d) || d < t0.day || d > addDay(t0.day, DAYS)) return { why: 'day', times: [] };
   if (web.includes(`${b}|${d}|休`)) return { why: 'off', times: [] };
   if (n > MAX) return { why: 'big', times: [] };
-  const hol = isHoliday(d, caps), list = (hol ? HOLIDAY[b] : dine?.length ? dine : WEEKDAY), c = {};
+  const hol = isHoliday(d, caps), list = lunchCap(hol ? HOLIDAY[b] : dine?.length ? dine : WEEKDAY, b, hol), c = {};
   const O = orders.filter(o => o.time), was = fits(O, null, T).bad;
   return {
     hol, times: list.filter(t => d > t0.day || mins(t) >= t0.min + LEAD).map(t => {

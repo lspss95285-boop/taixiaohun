@@ -480,6 +480,14 @@ export class Store {
     }
     const who = await this.staff(q); if (!who) return err('請先登入', 401);
     if (p === 'me') return J({ ok: 1, who }, 200, await this.keep(q));
+    // 店員給已到的客人掃碼先點餐：拿這筆訂位的點餐碼（沒有就做一個）
+    if (p === 'bkc' && post) {
+      const id = String(B.id || ''), o = /^[\w-]{1,60}$/.test(id) && this.get('orders/' + id);
+      if (!o || o.mode !== '內用' || o.wq || o.cancel) return err('這筆不能掃碼點餐', 404);
+      let c = this.all('SELECT c FROM codes WHERE id=?', id)[0]?.c;
+      if (!c) { c = rnd(16); this.sql.exec('INSERT INTO codes(c,id) VALUES(?,?)', c, id); }
+      return J({ c, b: BR.indexOf(o.branch) });
+    }
     if (p === 'push') {
       if (!post) return J({ key: (await this.vapid()).pub });
       let h; try { const e = new URL(B.ep); h = e.protocol === 'https:' && PUSH(e.hostname) && B.ep.length < 1500; } catch {}

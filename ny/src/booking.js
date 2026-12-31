@@ -39,8 +39,8 @@ function fits(list, me, { opts, dur }) {
   const L = [], stay = o => { const l = o.left && o.time && mins(o.left) > mins(o.time) ? mins(o.left) - mins(o.time) : 0; return l || num(o.stay) || dur; };
   const used = (m, d) => new Set(L.filter(e => m < e.m + e.d && e.m < m + d).flatMap(e => e.u)), un = [];
   for (const x of list) { const t = toks(x.table).map(base); if (t.length) L.push({ m: mins(x.time), d: stay(x), u: t }); else un.push(x); }
-  const top = opts.at(-1).c, split = (n, u) => {
-    if (n <= top) return null;
+  const one = Math.max(...opts.filter(p => p.t.length === 1).map(p => p.c)), split = (n, u) => {
+    if (n <= one) return null; // 併桌都被占走時，大組也可以分幾桌坐
     const t = []; let left = n;
     for (const p of opts.filter(p => p.t.length === 1 && !u.has(p.t[0])).sort((a, b) => b.c - a.c)) { if (left <= 0) break; t.push(p.t[0]); left -= p.c; }
     return left > 0 ? null : { t };

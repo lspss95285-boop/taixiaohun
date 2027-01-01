@@ -372,7 +372,7 @@ export class Store {
         }
         // 外帶、外送的套餐也附飲料（看今天有開的）、冰淇淋（固定優格、純綠開心果）
         const sr = M === '外帶' || M === '外送' ? dsBuild(B.sets, true, new Set(this.dsPick(b)[0].filter(n => !TOGO_NO.test(n))), new Set(TOGO_IC)) : dsBuild(B.sets, true); if (sr.e) return err(sr.e, 409); sets.push(...sr.l);
-        if (!adds.length && !want && !sets.length) return err('還沒點餐'); if (M === '外送' && !addr) return err('請填外送地址'); if (!ute) return err('請選要不要餐具');
+        if (!adds.length && !want && !sets.length) return err('還沒點餐'); if (M === '外送' && !addr) return err('請填外送地址'); if (!ute) return err('請選要不要餐具'); if (ute === '需要餐具' && adult < 1) return err('請選幾份餐具');
       }
       if (!this.limit('book:' + ip, 10, 3600)) return err('送出太多次了，請稍後再試，或用 LINE 跟店家訂位', 429);
       const t0 = now(), mine = this.col('orders').filter(o => o.web && !o.cancel && o.date >= t0.day && String(o.phone).replace(/\D/g, '') === ph);
@@ -387,7 +387,7 @@ export class Store {
       const gkey = ph.startsWith('886') && ph.length > 10 ? '0' + ph.slice(3) : ph, GU0 = this.get('guests/' + gkey) || null, cimg = !eat && /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(B.cimg || '') && B.cimg.length < 300000 ? B.cimg : '', useC = cimg || (!eat && GU0?.carrImg) || '', useT = tax || (!eat && go && GU0?.tax) || '';
       if (!eat && (cimg || tax) && gkey.length >= 8) this.put('guests/' + gkey, { ...(GU0 || {}), phone: gkey, ...(GU0?.name ? {} : { name }), ...(cimg ? { carrImg: cimg, carrAt: Date.now() } : {}), ...(tax ? { tax } : {}), at: GU0?.at || Date.now() });
       this.sql.exec('INSERT INTO codes(c,id) VALUES(?,?)', code, id);
-      this.put('orders/' + id, { id, table: '', branch: BR[b], mode: M, name, phone, date: d, slot: slotOf(t), time: t, adult: eat ? adult : 0, kid: eat ? kid : 0, ...(chn ? { chair: chn } : {}), ...(eat && Math.floor(+B.dog) > 0 ? { dog: Math.min(9, Math.floor(+B.dog)) } : {}), source: wl ? '網路候補' : '網路訂位', sets, adds, note, ...(go ? { addr, ute, tax: useT, carr, paid: '還沒收', dfee: '' } : {}), ...(useC ? { carrImg: useC, ...(cimg ? {} : { carrOld: 1 }) } : {}), stay: 0, left: '', wait: wl, pend: !wl, web: true, ...(wl ? { wl: true } : {}), created: Date.now() });
+      this.put('orders/' + id, { id, table: '', branch: BR[b], mode: M, name, phone, date: d, slot: slotOf(t), time: t, adult: eat ? adult : ute === '需要餐具' ? Math.min(adult, 99) : 0, kid: eat ? kid : 0, ...(chn ? { chair: chn } : {}), ...(eat && Math.floor(+B.dog) > 0 ? { dog: Math.min(9, Math.floor(+B.dog)) } : {}), source: wl ? '網路候補' : '網路訂位', sets, adds, note, ...(go ? { addr, ute, tax: useT, carr, paid: '還沒收', dfee: '' } : {}), ...(useC ? { carrImg: useC, ...(cimg ? {} : { carrOld: 1 }) } : {}), stay: 0, left: '', wait: wl, pend: !wl, web: true, ...(wl ? { wl: true } : {}), created: Date.now() });
       const O = this.get('orders/' + id);
       this.ctx.waitUntil(this.tell(u.origin, `新${wl ? '候補' : eat ? '訂位' : M}：${name}${eat ? ` ${n} 位` : ''}`, when(O) + (wl ? '，目前客滿' : '，等您確認'), id));
       return J({ code });

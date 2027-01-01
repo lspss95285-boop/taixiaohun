@@ -40,12 +40,12 @@ const beep=()=>{try{ac??=new AudioContext;[0,.22].forEach((t,i)=>{const o=ac.cre
 addEventListener('pointerdown',()=>{try{ac??=new AudioContext;ac.resume()}catch{}},{once:true});
 const T0=document.title,bell=()=>{const P=[...D].filter(([k,v])=>k.startsWith('orders/')&&v.pend&&!v.cancel).map(([k])=>k),n=P.length;if(seen&&P.some(k=>!seen.has(k)))beep();seen=new Set([...(seen||[]),...P]);document.title=(n?`（${n}）`:'')+T0;try{n?navigator.setAppBadge?.(n):navigator.clearAppBadge?.()}catch{}};
 const login=()=>{$('lg').hidden=false;$('off').hidden=true;try{ws?.close()}catch{}};
-const conn=()=>{if(ws&&ws.readyState<2)return;const w=ws=new WebSocket(location.origin.replace(/^http/,'ws')+'/api/ws');let pg;
+const conn=()=>{if(ws&&ws.readyState<2)return;const w=ws=new WebSocket(location.origin.replace(/^http/,'ws')+'/api/ws?v=2');let pg;
  w.onmessage=e=>{if(e.data==='pong'){w.live=Date.now();return}const m=JSON.parse(e.data);if(m.all){ok=true;tries=0;$('off').hidden=true;D.clear();for(const[k,v]of Object.entries(m.all))D.set(k,frz(v));ready();fire();bell()}else put(m.path,m.data)};
  w.onopen=()=>{w.live=Date.now();pg=setInterval(()=>{if(Date.now()-w.live>70000)return w.close();try{w.send('ping')}catch{}},25000)};
- w.onclose=async e=>{clearInterval(pg);if(ws!==w)return;if(ok)$('off').hidden=false;try{const r=await fetch('/api/me');if(r.status===401)return login()}catch{}setTimeout(()=>{if(ws===w){ws=null;conn()}},Math.min(15000,1000*2**tries++))}};
+ w.onclose=async e=>{clearInterval(pg);if(ws!==w)return;if(ok)$('off').hidden=false;try{const r=await fetch('/api/me?v=2');if(r.status===401)return login()}catch{}setTimeout(()=>{if(ws===w){ws=null;conn()}},Math.min(15000,1000*2**tries++))}};
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&$('lg').hidden&&(!ws||ws.readyState>1)){tries=0;conn()}});
-$('lg').firstChild.onsubmit=async e=>{e.preventDefault();$('lgm').textContent='';try{await post('login',{pw:$('lgp').value});$('lgp').value='';$('lg').hidden=true;tries=0;ws=null;conn()}catch(x){$('lgm').textContent=x.status?x.message:'連不上，請檢查網路'}};
+$('lg').firstChild.onsubmit=async e=>{e.preventDefault();$('lgm').textContent='';try{await post('login',{pw:$('lgp').value,v:2});$('lgp').value='';$('lg').hidden=true;tries=0;ws=null;conn()}catch(x){$('lgm').textContent=x.status?x.message:'連不上，請檢查網路'}};
 const sub=s=>{subs.add(s);if(ok)queueMicrotask(()=>s.f(snap(s)));return()=>subs.delete(s)},wr=async(op,path,data)=>{const v=data&&JSON.parse(JSON.stringify(data));await post('write',{op,path,data:v});put(path,op==='delete'?null:op==='update'?{...D.get(path),...v}:v)};
 const db={doc:p=>({onSnapshot:f=>sub({doc:p,f}),set:v=>wr('set',p,v),update:v=>wr('update',p,v),delete:()=>wr('delete',p)}),collection:c=>({onSnapshot:f=>sub({col:c,f})})};
 const dl={save:async({filename,data})=>{const u=URL.createObjectURL(new Blob([data])),a=Object.assign(document.createElement('a'),{href:u,download:filename});document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),60000);return{status:'saved'}}};
@@ -58,7 +58,7 @@ const PN=async()=>{const E=$('ntf');if(!E)return;const ios=/iPhone|iPad/.test(na
  if(!sup)return show('');
  if(Notification.permission==='denied')return show('<b>通知被關掉了</b><br>請到手機的設定 → 通知 → 泰銷魂店員，打開允許通知。');
  show(btn('開啟新訂單通知'));E.firstChild.onclick=async e=>{const b=e.target;b.disabled=true;try{if(await Notification.requestPermission()!=='granted')return PN();const{key}=await(await fetch('/api/push')).json(),r=await navigator.serviceWorker.ready,s=await r.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:Uint8Array.from(atob(key.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0))}),j=await post('push',{ep:s.endpoint});show(j.sent?'<b>通知開好了</b>，應該會馬上收到一則測試通知。':'<b>通知開好了</b>，但測試沒有送成功，請用一筆測試訂位確認。');setTimeout(()=>show(''),8000)}catch{b.disabled=false;b.textContent='沒有開成功，再按一次'}}};
-first.then(PN);first.then(()=>fetch('/api/me')).catch(()=>{});first.then(()=>{if(location.hash==='#orders')$('tabL')?.click()});
+first.then(PN);first.then(()=>fetch('/api/me?v=2')).catch(()=>{});first.then(()=>{if(location.hash==='#orders')$('tabL')?.click()});
 window.SITE={post,logout:()=>post('logout',{}).then(()=>location.reload())};
 conn();
 }</script>
@@ -1102,7 +1102,7 @@ document.head.insertAdjacentHTML('beforeend','<style>.hst{margin:8px 0 0;font-si
 document.head.insertAdjacentHTML('beforeend',"<style>#bg .bb:not(.gone):not(.gs):has(>b){display:grid!important;grid-template-columns:minmax(0,1fr);grid-template-areas:'t' 'n' 'p' 'h';align-content:center;justify-items:start;text-align:left;padding:3px 6px!important;row-gap:0;line-height:1.2}#bg .sl.s1>.bb:has(>b),#bg .sl.s1>.sgw>.bb:has(>b),#bg .mc.tgd>.bb:has(>b){padding-top:3px!important}#bg .bb:not(.gone):not(.gs):has(>b)>b{grid-area:t;font-size:14px}#bg .mgt{left:auto!important;right:4px}#bg .bb:not(.gone):not(.gs):has(>b)>b+span{grid-area:n;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px}#bg .bb:not(.gone):not(.gs):has(>b)>.cbr{display:none}#bg .bb:not(.gone):not(.gs):has(>b)>.cbr+span:not(.bs){grid-area:p;font-size:12.5px;white-space:nowrap}#bg .bb:not(.gone):not(.gs):has(>b)>.cph{grid-area:h;font-size:11px;letter-spacing:0;white-space:nowrap}#bg .bb:not(.gone):not(.gs):has(>b)>.bs{grid-column:1/-1;grid-row:auto}#bg .bb:not(.gone):not(.gs):has(>.bs:not(:empty))>.cph{display:none}#bg .bb:not(.gone):not(.gs):has(>b)>.bs{grid-area:h;font-size:11.5px}#bg .bb:not(.gone):not(.gs):not(:has(>b)){display:grid!important;place-items:center}#bg .bb:not(.gone):not(.gs):not(:has(>b))>span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}</style>");
 
 // 有新版就自動換新版（手機一直開著也不會停在舊畫面）
-(function(){const B='1798775527';const chk=async()=>{try{const t=(await (await fetch('/ver.txt?'+Date.now(),{cache:'no-store'})).text()).trim();if(/^\d+$/.test(t)&&t!==B){const a=document.activeElement,busy=a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName)||!$('sheet').hidden;if(!busy){try{draft()}catch{}location.reload()}}}catch{}};setInterval(chk,180000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)chk()});setTimeout(chk,5000)})();
+(function(){const B='__BUILD__';const chk=async()=>{try{const t=(await (await fetch('/ver.txt?'+Date.now(),{cache:'no-store'})).text()).trim();if(/^\d+$/.test(t)&&t!==B){const a=document.activeElement,busy=a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName)||!$('sheet').hidden;if(!busy){try{draft()}catch{}location.reload()}}}catch{}};setInterval(chk,180000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)chk()});setTimeout(chk,5000)})();
 
 // 包場：訂位板上方一條提示
 (()=>{const c=$('bs');if(c&&!$('bpty'))c.insertAdjacentHTML('afterend','<p id="bpty" hidden></p>')})();

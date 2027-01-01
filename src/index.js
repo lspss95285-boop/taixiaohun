@@ -473,6 +473,10 @@ export class Store {
     if (u.searchParams.get('book') === '1') return this.ledger(q, u, p, post, B, ip);
 
     // ---- 店員 ----
+    // 很舊的店員頁（沒有自動更新）：不給連線，讓它跳到登入，登入時請店員把頁面關掉重開
+    const OLD = ['login', 'me', 'ws'].includes(p) && u.searchParams.get('v') !== '2' && !(p === 'login' && B.v === 2);
+    if (OLD && p === 'login') return err('這是舊版的畫面，請把這個頁面完全關掉（往上滑掉），再重新打開', 409);
+    if (OLD) return err('舊版', 401);
     if (p === 'login' && post) {
       const pw = one(this.env.STAFF_PASSWORD, 200); if (!pw) return err('網站還沒設定店員密碼，請到 Cloudflare 新增 STAFF_PASSWORD', 503); if (pw.length < 8) return err('店員密碼太短，請到 Cloudflare 改成 8 個字以上', 503);
       if (!this.limit('login:' + ip, 8, 900)) return err('試太多次了，請 15 分鐘後再試', 429);

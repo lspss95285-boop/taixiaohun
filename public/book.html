@@ -209,6 +209,23 @@ $('month').addEventListener('click',e=>{const t=e.target.closest('td[data-c]');i
  if(a==='b'){moB=v;moQ.forEach(q=>q.b=bi(v));try{localStorage.setItem('tai-mb',v)}catch{}return moUI()}if(a==='c'){moC=v;moS=false;moRm='';moR();return $('m_a').focus()}if(a==='cn'){moNew=!moNew;moUI();if(moNew)$('m_nn')?.focus();return}if(a==='cs')return moColAdd();if(a==='cd')return moColDel();if(a==='d'){const d=new Date(moD+'T12:00');d.setDate(d.getDate()+ +v);moD=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');return moR()}if(a==='r')return moDel(v);if(a==='x')return moDl();if(a==='t'){const h=$('m_t').hidden=!$('m_t').hidden;b.setAttribute('aria-expanded',!h);if(!h)$('m_tx').focus();return}if(a==='ts')return moTs();if(a==='p'){$('m_p').value='';return $('m_p').click()}if(a==='qx'){moQ.splice(+v,1);return moQU()}if(a==='qr'){const q=moQ[v];q.s='wait';q.go=0;moQU();return moPump()}if(a==='qa')return moQA();if(a==='z'){const z=document.createElement('button');z.className='mqz';z.setAttribute('aria-label','關閉照片');z.innerHTML=`<img src="${moQ[v].img}" alt="單子照片">`;z.onclick=()=>z.remove();document.body.append(z)}});
 $('tabY').onclick=()=>show('Y');
 
+// ---- 廠商月結總表：每個月各店每家廠商的金額，總單對過打 ✅，整理成文字可以複製 ----
+var vsM='';
+const VS=[['豬肉',['B','C']],['松阪豬（明旭）',['J','K']],['雞肉',['F','G']],['瓦斯',['H']],['菜商',['D','E']],['國成',['I']]],VSO={0:['豬肉','松阪豬（明旭）','雞肉','瓦斯','菜商','國成'],1:['豬肉','松阪豬（明旭）','雞肉','國成','瓦斯']};
+function vsRows(b,m){const T=moData(b,m),sum=cs=>cs.reduce((n,c)=>n+moT(T,c),0),R=VSO[b].map(n=>[n,sum(VS.find(v=>v[0]===n)[1])]);
+ for(const[c,n]of moV)if(/^X/.test(c)){const a=moT(T,c);if(a)R.push([n,a])}if(b===1){const v=sum(['D','E']);if(v)R.splice(4,0,['菜商',v])}return R}
+function vsOk(b,m){return (MO._ok?.m||{})[b+'-'+m]||[]}
+function vsTxt(m){const y=+m.slice(0,4)-1911,mo=+m.slice(5,7);return [`${y}/${mo}月`,'',...OPT.branch.flatMap((B,b)=>[`（${B.slice(0,2)}店）`,...vsRows(b,m).map(([n,a])=>`${n}：${a?cF(a)+(vsOk(b,m).includes(n)?'✅':'☑️'):''}`),'']),'','⬆️','☑️紀錄上金額，尚未收到總單','✅確認總單後正確金'].join('\n')}
+function vsUI(){const P=$('vsp');if(!P)return;vsM||=(moD||today()).slice(0,7);const y=+vsM.slice(0,4),mo=+vsM.slice(5,7);
+ P.innerHTML=`<div class="vsh"><button data-vs="m" data-v="-1" aria-label="上個月">‹</button><b>${y-1911} 年 ${mo} 月</b><button data-vs="m" data-v="1" aria-label="下個月">›</button></div>${OPT.branch.map((B,b)=>`<h4>${esc(B)}</h4>${vsRows(b,vsM).map(([n,a])=>{const ok=vsOk(b,vsM).includes(n);return`<div class="vsr"><span>${esc(n)}</span><b>${a?cF(a):'—'}</b><button data-vs="ok" data-b="${b}" data-n="${esc(n)}" aria-pressed="${ok}"${a?'':' disabled'}>${ok?'✅ 總單對過':'☑️ 還沒對'}</button></div>`}).join('')}`).join('')}<button class="go" data-vs="cp" style="width:100%;margin-top:14px">複製這張總表</button><pre class="vst">${esc(vsTxt(vsM))}</pre>`}
+document.addEventListener('click',async e=>{const t=e.target.closest('[data-vs]');if(!t)return;e.preventDefault();const k=t.dataset.vs;
+ if(k==='open'){const P=$('vsp');P.hidden=!P.hidden;t.setAttribute('aria-expanded',!P.hidden);if(!P.hidden)vsUI();return}
+ if(k==='m'){const d=new Date(vsM+'-01T00:00');d.setMonth(d.getMonth()+ +t.dataset.v);vsM=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');return vsUI()}
+ if(k==='cp'){try{await navigator.clipboard.writeText(vsTxt(vsM));toast('已複製，可以貼到 LINE')}catch{toast('複製不了，請長按下面的文字複製')}return}
+ if(k==='ok'){if(!db||state!=='ok')return toast('目前連不上，還沒存');const key=t.dataset.b+'-'+vsM,n=t.dataset.n,M={...(MO._ok?.m||{})},L=new Set(M[key]||[]);L.has(n)?L.delete(n):L.add(n);M[key]=[...L];try{await db.doc('slip/_ok').set({m:M});MO._ok={m:M};vsUI()}catch{toast('沒有成功，請再試一次')}}},true);
+document.head.insertAdjacentHTML('beforeend','<style>#vsw{margin:18px 0 30px}#vsp{border:1.5px solid var(--edge);border-radius:14px;padding:12px 14px;margin-top:10px;background:var(--card)}.vsh{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px}.vsh b{font-size:18px}.vsh button{width:48px}#vsp h4{margin:14px 0 4px;font-size:16px}.vsr{display:grid;grid-template-columns:1fr auto 118px;gap:10px;align-items:center;padding:6px 0;border-top:1px solid var(--edge)}.vsr b{font-size:17px}.vsr button{min-height:40px;padding:4px 6px;font-size:14px}.vsr button[aria-pressed=true]{background:#e6f4ea;border-color:#7bb88a;color:#1f6b35;font-weight:700}.vst{white-space:pre-wrap;font:inherit;font-size:14px;color:var(--mute);background:var(--bg);border-radius:10px;padding:10px;margin:12px 0 0;-webkit-user-select:text;user-select:text}</style>');
+{const _mu=moUI;moUI=function(){_mu.apply(this,arguments);const M=$('month');if(!M||$('vsw'))return;M.insertAdjacentHTML('beforeend','<div class="in" id="vsw"><button class="wide" data-vs="open" aria-expanded="false" style="width:100%">📋 廠商月結總表</button><div id="vsp" hidden></div></div>')}}
+
 
 // ---- 帳本自己的部分 ----
 clsUI();
@@ -220,7 +237,7 @@ clsUI();
 document.head.insertAdjacentHTML('beforeend','<style>:root,:root[data-theme=light],:root[data-theme=dark]{--bg:#fbf8f1!important;--ink:#2a1d14!important;--mute:#6b5a48!important;--strip:#fff1cc!important;--line:#e2cf9f!important;--red:#3b2a1c!important;--fill:#3b2a1c!important;--card:#fffdf8!important;--edge:#eadcb8!important}header{background:#ffc93c!important;color:#2a1d14!important}header p{color:#5a4632!important}header .in{position:relative}header nav button{background:#ecb32a!important;color:#2a1d14!important}header nav button[aria-pressed=true]{background:var(--bg)!important;color:var(--red)!important}</style>');
 
 // 有新版就自動換新版：只在重新打開帳本時換，不會打斷正在填的結帳
-(function(){const B='1798775527';const chk=async()=>{try{const t=(await (await fetch('/ver.txt?'+Date.now(),{cache:'no-store'})).text()).trim();if(/^\d+$/.test(t)&&t!==B)location.reload()}catch{}};document.addEventListener('visibilitychange',()=>{if(!document.hidden)chk()});setTimeout(chk,3000)})();
+(function(){const B='1798776784';const chk=async()=>{try{const t=(await (await fetch('/ver.txt?'+Date.now(),{cache:'no-store'})).text()).trim();if(/^\d+$/.test(t)&&t!==B)location.reload()}catch{}};document.addEventListener('visibilitychange',()=>{if(!document.hidden)chk()});setTimeout(chk,3000)})();
 
 }
 </script></body></html>

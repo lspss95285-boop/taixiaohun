@@ -41,7 +41,7 @@ const PATH = /^[a-z]{2,8}\/[A-Za-z0-9_\-]{1,200}$/;
 
 // 平常的套餐：客人送來的 {id,p:[[...],...]} 檢查後變成店員用的套餐格式
 const DKS = ['main', 'special', 'g3', 'g4', 'g5', 'g6', 'g7', 'g8'];
-function dsBuild(L, out, DR, IC) {
+function dsBuild(L, out, DR, IC, full) { // full：外帶外送要把飲料、冰淇淋選滿
   const l = [];
   for (const x of Array.isArray(L) ? L.slice(0, 10) : []) {
     const d = DSETS.find(y => y.id === x?.id); if (!d) return { e: '套餐不對，請重新打開頁面' };
@@ -57,6 +57,7 @@ function dsBuild(L, out, DR, IC) {
     for (const [k, N, ok] of [['dr', d.dr || 0, DR], ['ic', d.ic || 0, IC]]) {
       let c = 0; for (const [n, q] of Object.entries(x?.[k] && typeof x[k] === 'object' ? x[k] : {}).slice(0, 20)) { const m = Math.floor(+q) || 0; if (m < 1) continue; if (!ok || !ok.has(n)) return { e: `「${one(n, 20)}」現在沒有，請換一樣` }; c += m; st[k][n] = m; }
       if (c > N) return { e: `${d.name}${k === 'dr' ? '飲料' : '冰淇淋'}只附 ${N} ${k === 'dr' ? '杯' : '份'}` };
+      if (full && ok && ok.size && c < N) return { e: `${d.name}的${k === 'dr' ? '飲料' : '冰淇淋'}還要選 ${N - c} ${k === 'dr' ? '杯' : '份'}` };
     }
     l.push(st);
   }
@@ -371,7 +372,7 @@ export class Store {
           adds.push({ name: nm, price: String(food.get(nm)), qty, sp: '' });
         }
         // 外帶、外送的套餐也附飲料（看今天有開的）、冰淇淋（固定優格、純綠開心果）
-        const sr = M === '外帶' || M === '外送' ? dsBuild(B.sets, true, new Set(this.dsPick(b)[0].filter(n => !TOGO_NO.test(n))), new Set(TOGO_IC)) : dsBuild(B.sets, true); if (sr.e) return err(sr.e, 409); sets.push(...sr.l);
+        const sr = M === '外帶' || M === '外送' ? dsBuild(B.sets, true, new Set(this.dsPick(b)[0].filter(n => !TOGO_NO.test(n))), new Set(TOGO_IC), true) : dsBuild(B.sets, true); if (sr.e) return err(sr.e, 409); sets.push(...sr.l);
         if (!adds.length && !want && !sets.length) return err('還沒點餐'); if (M === '外送' && !addr) return err('請填外送地址'); if (!ute) return err('請選要不要餐具'); if (ute === '需要餐具' && adult < 1) return err('請選幾份餐具');
       }
       if (!this.limit('book:' + ip, 10, 3600)) return err('送出太多次了，請稍後再試，或用 LINE 跟店家訂位', 429);

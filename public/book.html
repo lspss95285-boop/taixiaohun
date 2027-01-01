@@ -237,7 +237,7 @@ clsUI();
 document.head.insertAdjacentHTML('beforeend','<style>:root,:root[data-theme=light],:root[data-theme=dark]{--bg:#fbf8f1!important;--ink:#2a1d14!important;--mute:#6b5a48!important;--strip:#fff1cc!important;--line:#e2cf9f!important;--red:#3b2a1c!important;--fill:#3b2a1c!important;--card:#fffdf8!important;--edge:#eadcb8!important}header{background:#ffc93c!important;color:#2a1d14!important}header p{color:#5a4632!important}header .in{position:relative}header nav button{background:#ecb32a!important;color:#2a1d14!important}header nav button[aria-pressed=true]{background:var(--bg)!important;color:var(--red)!important}</style>');
 
 // 有新版就自動換新版：只在重新打開帳本時換，不會打斷正在填的結帳
-(function(){const B='1798797649';const chk=async()=>{try{const t=(await (await fetch('/ver.txt?'+Date.now(),{cache:'no-store'})).text()).trim();if(/^\d+$/.test(t)&&t!==B)location.reload()}catch{}};document.addEventListener('visibilitychange',()=>{if(!document.hidden)chk()});setTimeout(chk,3000)})();
+(function(){const B='1798797901';const chk=async()=>{try{const t=(await (await fetch('/ver.txt?'+Date.now(),{cache:'no-store'})).text()).trim();if(/^\d+$/.test(t)&&t!==B)location.reload()}catch{}};document.addEventListener('visibilitychange',()=>{if(!document.hidden)chk()});setTimeout(chk,3000)})();
 
 }
 </script></body></html>

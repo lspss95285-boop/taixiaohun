@@ -446,11 +446,12 @@ export class Store {
         if (post && (B.pay === '現金' || B.pay === '轉帳')) {
           if (!o.pre) return err('先點餐再選付款方式', 409);
           const l5 = String(B.last5 || '').replace(/\D/g, '').slice(0, 5);
-          o = { ...o, pay: B.pay, payL5: B.pay === '轉帳' ? l5 : '' }; this.put('orders/' + r.id, o);
+          const ph = String(B.payPh || '').replace(/[^\d\-+ ]/g, '').slice(0, 20);
+          o = { ...o, pay: B.pay, payL5: B.pay === '轉帳' ? l5 : '', payPh: B.pay === '轉帳' ? ph : '' }; this.put('orders/' + r.id, o);
         }
-        if (bk) return J({ state: o.cancel || o.date < t0.day ? 'bkno' : 'bk', branch: o.branch, name: o.name, date: o.date, time: o.time, n: (o.adult || 0) + (o.kid || 0), adult: o.adult || 0, kid: o.kid || 0, msg: o.smsg || '', pay: o.pay || '', payL5: o.payL5 || '', adds: (o.adds || []).map(x => ({ n: x.name, q: x.qty, p: +x.price || 0 })), sets: dsShow(o) });
+        if (bk) return J({ state: o.cancel || o.date < t0.day ? 'bkno' : 'bk', branch: o.branch, name: o.name, date: o.date, time: o.time, n: (o.adult || 0) + (o.kid || 0), adult: o.adult || 0, kid: o.kid || 0, msg: o.smsg || '', pay: o.pay || '', payL5: o.payL5 || '', payPh: o.payPh || '', adds: (o.adds || []).map(x => ({ n: x.name, q: x.qty, p: +x.price || 0 })), sets: dsShow(o) });
         const L = Q(BR.indexOf(o.branch)), i = L.findIndex(x => x.id === r.id);
-        return J({ msg: o.smsg || '', state: o.gc ? 'mine' : o.cancel ? 'no' : !o.wait ? 'in' : o.date < t0.day ? 'old' : o.call ? 'call' : 'wait', ahead: Math.max(0, i), branch: o.branch, name: o.name, n: (o.adult || 0) + (o.kid || 0), adult: o.adult || 0, kid: o.kid || 0, req: o.pplReq ? o.pplReq.adult + (o.pplReq.kid || 0) : 0, pno: !!o.pplNo, pay: o.pay || '', payL5: o.payL5 || '', adds: (o.adds || []).map(x => ({ n: x.name, q: x.qty, p: +x.price || 0 })), sets: dsShow(o) });
+        return J({ msg: o.smsg || '', state: o.gc ? 'mine' : o.cancel ? 'no' : !o.wait ? 'in' : o.date < t0.day ? 'old' : o.call ? 'call' : 'wait', ahead: Math.max(0, i), branch: o.branch, name: o.name, n: (o.adult || 0) + (o.kid || 0), adult: o.adult || 0, kid: o.kid || 0, req: o.pplReq ? o.pplReq.adult + (o.pplReq.kid || 0) : 0, pno: !!o.pplNo, pay: o.pay || '', payL5: o.payL5 || '', payPh: o.payPh || '', adds: (o.adds || []).map(x => ({ n: x.name, q: x.qty, p: +x.price || 0 })), sets: dsShow(o) });
       }
       if (!post && u.searchParams.get('m') !== null) {
         const b = +u.searchParams.get('m'); if (!BR[b]) return err('請重新掃描 QR'); const f = this.food(b, true), M = {};

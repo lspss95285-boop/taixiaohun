@@ -57,7 +57,7 @@ function dsBuild(L, out, DR, IC, full) { // full：外帶外送要把飲料、�
     for (const [k, N, ok] of [['dr', d.dr || 0, DR], ['ic', d.ic || 0, IC]]) {
       let c = 0; for (const [n, q] of Object.entries(x?.[k] && typeof x[k] === 'object' ? x[k] : {}).slice(0, 20)) { const m = Math.floor(+q) || 0; if (m < 1) continue; if (!ok || !ok.has(n)) return { e: `「${one(n, 20)}」現在沒有，請換一樣` }; c += m; st[k][n] = m; }
       if (c > N) return { e: `${d.name}${k === 'dr' ? '飲料' : '冰淇淋'}只附 ${N} ${k === 'dr' ? '杯' : '份'}` };
-      if (full && ok && ok.size && c < N) return { e: `${d.name}的${k === 'dr' ? '飲料' : '冰淇淋'}還要選 ${N - c} ${k === 'dr' ? '杯' : '份'}` };
+      if (full && (full === true || full === k) && ok && ok.size && c < N) return { e: `${d.name}的${k === 'dr' ? '飲料' : '冰淇淋'}還要選 ${N - c} ${k === 'dr' ? '杯' : '份'}` };
     }
     l.push(st);
   }
@@ -439,7 +439,7 @@ export class Store {
           if (bk ? o.cancel || o.date < t0.day : !o.wait || o.cancel || o.date !== t0.day) return err(bk ? '這筆訂位已經取消或過了，要點餐請用 LINE 問店家' : '已經入座或取消了，要點餐請找店員', 409);
           const food = this.food(BR.indexOf(o.branch), true), adds = [];
           for (const x of (B.adds || []).slice(0, 40)) { const nm = one(x?.n, 40), qty = Math.floor(+x?.q) || 0; if (!nm || qty < 1) continue; if (qty > 30) return err('數量太多了，請找店員'); if (!food.has(nm)) return err(`「${nm}」剛剛售完了，請換一樣`, 409); adds.push({ name: nm, price: String(food.get(nm)), qty, sp: '' }); }
-          const bi = BR.indexOf(o.branch), [DR, IC] = this.dsPick(bi); const sr = dsBuild(B.sets || [], false, new Set(DR), new Set(TOGO_IC), true); if (sr.e) return err(sr.e, 409); // 套餐的飲料、冰淇淋要選滿，冰淇淋只有優格、純綠開心果
+          const bi = BR.indexOf(o.branch), [DR, IC] = this.dsPick(bi); const sr = dsBuild(B.sets || [], false, new Set(DR), new Set(TOGO_IC), 'dr'); if (sr.e) return err(sr.e, 409); // 內用：套餐飲料要選滿，冰淇淋到櫃台結帳再選（只有優格、純綠開心果）
           o = { ...o, adds, sets: sr.l, pre: adds.length || sr.l.length ? Date.now() : 0 }; this.put('orders/' + r.id, o);
         }
         // 客人選付款方式：現金或轉帳（轉帳可以留帳號後五碼）

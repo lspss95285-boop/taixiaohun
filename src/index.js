@@ -361,6 +361,7 @@ export class Store {
       if (!eat) {
         const t0 = now(); if (d < t0.day || d > addDay(t0.day, DAYS)) return err('只能訂今天起 30 天內');
         if (d >= NEWYEAR[0] && d <= NEWYEAR[1]) return err('過年期間請用年菜預訂');
+        if (M === '外送' && d <= t0.day) return err('外送要前一天預訂，請選明天以後', 409);
         if (!outTimes(b, d, M, this.get(M === '外送' ? 'take/deliv' : 'take/times')?.list || [], Object.fromEntries(this.col('caps').map(x => [x.id, x]))).includes(t)) return err(`這個時間沒有${M}，請重新打開頁面選時間`, 409);
         if (mins(t) >= 1440 || d === t0.day && mins(t) < t0.min + 20) return err('這個時間太趕了，請選晚一點');
         for (const x of Array.isArray(B.items) ? B.items.slice(0, 60) : []) {
@@ -369,8 +370,8 @@ export class Store {
           if (!food.has(nm)) return err(`「${one(nm, 30)}」剛剛售完了，請換一樣`, 409);
           adds.push({ name: nm, price: String(food.get(nm)), qty, sp: '' });
         }
-        // 外帶的套餐也附飲料（看今天有開的）、冰淇淋（外帶固定優格、開心果）
-        const sr = M === '外帶' ? dsBuild(B.sets, true, new Set(this.dsPick(b)[0].filter(n => !TOGO_NO.test(n))), new Set(TOGO_IC)) : dsBuild(B.sets, true); if (sr.e) return err(sr.e, 409); sets.push(...sr.l);
+        // 外帶、外送的套餐也附飲料（看今天有開的）、冰淇淋（固定優格、純綠開心果）
+        const sr = M === '外帶' || M === '外送' ? dsBuild(B.sets, true, new Set(this.dsPick(b)[0].filter(n => !TOGO_NO.test(n))), new Set(TOGO_IC)) : dsBuild(B.sets, true); if (sr.e) return err(sr.e, 409); sets.push(...sr.l);
         if (!adds.length && !want && !sets.length) return err('還沒點餐'); if (M === '外送' && !addr) return err('請填外送地址'); if (!ute) return err('請選要不要餐具');
       }
       if (!this.limit('book:' + ip, 10, 3600)) return err('送出太多次了，請稍後再試，或用 LINE 跟店家訂位', 429);

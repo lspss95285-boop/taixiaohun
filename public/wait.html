@@ -49,7 +49,7 @@ const sF=(x,i,k,N,L)=>{const o=x[k]||{},n=sC(o),u=k==='dr'?'杯':'份';return`<p
 // 低消：人數比套餐多的，每多 1 位要單點 1 份 $120 以上（跟年菜一樣，4 歲含以下小孩不算）
 // 點套餐時，比套餐多的人每位加一份白飯 $20（整桌白飯無限續）
 const riceN=()=>{if(!SQ.length||!cur)return 0;const n=+(cur.adult??cur.n)||0;return Math.max(0,n-SQ.reduce((a,x)=>a+(sD(x)?.n||0),0))};
-const lowN=()=>{if(!SQ.length||!cur)return 0;const n=+(cur.adult??cur.n)||0,cv=SQ.reduce((a,x)=>a+(sD(x)?.n||0),0),f=Math.max(0,n-cv),M=Object.values(MN||{}).flat(),h=Object.entries(Q).reduce((a,[x,q])=>a+((M.find(y=>y[0]===x)?.[1]||0)>=120?q:0),0);return Math.max(0,f-h)},lowT=()=>{const d=lowN();return d?`${+(cur.adult??cur.n)} 位點套餐，還有 ${d} 位要單點（每位一份 $120 以上的餐點或飲料）`:''};
+const lowN=()=>{if(!SQ.length||!cur)return 0;const n=+(cur.adult??cur.n)||0,cv=SQ.reduce((a,x)=>a+(sD(x)?.n||0),0),f=Math.max(0,n-cv),M=Object.values(MN||{}).flat(),h=Object.entries(Q).reduce((a,[x,q])=>a+((M.find(y=>y[0]===x)?.[1]||0)>=120?q:0),0);return Math.max(0,f-h)},lowT=()=>{const d=lowN();if(!d)return'';const M=Object.values(MN||{}).flat(),lo=Object.entries(Q).some(([x,q])=>q&&x!=='白飯'&&(M.find(y=>y[0]===x)?.[1]||0)<120);return`${+(cur.adult??cur.n)} 位點套餐，還有 ${d} 位要單點一份餐點`+(lo?'（每位一份要 $120 以上）':'')};
 // 幾位客人就出現哪些套餐
 const sOpen=new Set;
 const sOk=n=>n<=2?[2]:n===3?[2,4]:n<=5?[4]:n===6?[4,2,8]:n===7?[4,8]:[8];

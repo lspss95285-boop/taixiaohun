@@ -439,7 +439,7 @@ export class Store {
           if (bk ? o.cancel || o.date < t0.day : !o.wait || o.cancel || o.date !== t0.day) return err(bk ? '這筆訂位已經取消或過了，要點餐請用 LINE 問店家' : '已經入座或取消了，要點餐請找店員', 409);
           const food = this.food(BR.indexOf(o.branch), true), adds = [];
           for (const x of (B.adds || []).slice(0, 40)) { const nm = one(x?.n, 40), qty = Math.floor(+x?.q) || 0; if (!nm || qty < 1) continue; if (qty > 30) return err('數量太多了，請找店員'); if (!food.has(nm)) return err(`「${nm}」剛剛售完了，請換一樣`, 409); adds.push({ name: nm, price: String(food.get(nm)), qty, sp: '' }); }
-          const bi = BR.indexOf(o.branch), [DR, IC] = this.dsPick(bi); const sr = dsBuild(B.sets || [], false, new Set(DR), new Set(IC.map(x => x[0]))); if (sr.e) return err(sr.e, 409);
+          const bi = BR.indexOf(o.branch), [DR, IC] = this.dsPick(bi); const sr = dsBuild(B.sets || [], false, new Set(DR), new Set(TOGO_IC), true); if (sr.e) return err(sr.e, 409); // 套餐的飲料、冰淇淋要選滿，冰淇淋只有優格、純綠開心果
           o = { ...o, adds, sets: sr.l, pre: adds.length || sr.l.length ? Date.now() : 0 }; this.put('orders/' + r.id, o);
         }
         // 客人選付款方式：現金或轉帳（轉帳可以留帳號後五碼）
@@ -457,7 +457,7 @@ export class Store {
         for (const c in MENU) { const L = MENU[c].map(([n]) => n).filter(n => f.has(n)).map(n => [n, f.get(n)]); if (L.length && c !== '餐盒') M[c] = L; }
         for (const e of this.col('menu')) if (MENU[e.cat] && e.cat !== '餐盒' && f.has(String(e.name)) && !(M[e.cat] || []).some(x => x[0] === String(e.name))) (M[e.cat] ??= []).push([String(e.name), f.get(String(e.name))]);
         const [DR, IC] = this.dsPick(b);
-        return J({ menu: M, dr: DR, ic: IC, sets: DSETS.map(d => ({ ...d, g: d.g.map(([t, n, l]) => [t, n, l.filter(v => f.has(v.split('+')[0]))]) })) });
+        return J({ menu: M, dr: DR, ic: TOGO_IC.map(n => [n, n === '純綠開心果' ? 30 : 0]), sets: DSETS.map(d => ({ ...d, g: d.g.map(([t, n, l]) => [t, n, l.filter(v => f.has(v.split('+')[0]))]) })) });
       }
       const b = +(post ? B.b : u.searchParams.get('b')); if (!BR[b]) return err('請重新掃描 QR');
       const open = (this.get('take/wq')?.list || []).some(x => x === `${b}|on` || x === `${b}|${t0.day}`), L = Q(b);

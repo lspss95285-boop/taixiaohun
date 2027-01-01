@@ -215,9 +215,9 @@ const VS=[['豬肉',['B','C']],['松阪豬（明旭）',['J','K']],['雞肉',['F
 function vsRows(b,m){const T=moData(b,m),sum=cs=>cs.reduce((n,c)=>n+moT(T,c),0),R=VSO[b].map(n=>[n,sum(VS.find(v=>v[0]===n)[1])]);
  for(const[c,n]of moV)if(/^X/.test(c)){const a=moT(T,c);if(a)R.push([n,a])}if(b===1){const v=sum(['D','E']);if(v)R.splice(4,0,['菜商',v])}return R}
 function vsOk(b,m){return (MO._ok?.m||{})[b+'-'+m]||[]}
-function vsTxt(m){const y=+m.slice(0,4)-1911,mo=+m.slice(5,7);return [`${y}/${mo}月`,'',...OPT.branch.flatMap((B,b)=>[`（${B.slice(0,2)}店）`,...vsRows(b,m).map(([n,a])=>`${n}：${a?cF(a)+(vsOk(b,m).includes(n)?'✅':'☑️'):''}`),'']),'','⬆️','☑️紀錄上金額，尚未收到總單','✅確認總單後正確金'].join('\n')}
+function vsTxt(m){const y=+m.slice(0,4)-1911,mo=+m.slice(5,7);return [`${y}/${mo}月`,'',...OPT.branch.flatMap((B,b)=>[`（${B.slice(0,2)}店）`,...vsRows(b,m).map(([n,a])=>`${n}：${a?cF(a)+(vsOk(b,m).includes(n)?'✅':''):''}`),'']),'','⬆️','✅確認總單後正確金'].join('\n')}
 function vsUI(){const P=$('vsp');if(!P)return;vsM||=(moD||today()).slice(0,7);const y=+vsM.slice(0,4),mo=+vsM.slice(5,7);
- P.innerHTML=`<div class="vsh"><button data-vs="m" data-v="-1" aria-label="上個月">‹</button><b>${y-1911} 年 ${mo} 月</b><button data-vs="m" data-v="1" aria-label="下個月">›</button></div>${OPT.branch.map((B,b)=>`<h4>${esc(B)}</h4>${vsRows(b,vsM).map(([n,a])=>{const ok=vsOk(b,vsM).includes(n);return`<div class="vsr"><span>${esc(n)}</span><b>${a?cF(a):'—'}</b><button data-vs="ok" data-b="${b}" data-n="${esc(n)}" aria-pressed="${ok}"${a?'':' disabled'}>${ok?'✅ 總單對過':'☑️ 還沒對'}</button></div>`}).join('')}`).join('')}<button class="go" data-vs="cp" style="width:100%;margin-top:14px">複製這張總表</button><pre class="vst">${esc(vsTxt(vsM))}</pre>`}
+ P.innerHTML=`<div class="vsh"><button data-vs="m" data-v="-1" aria-label="上個月">‹</button><b>${y-1911} 年 ${mo} 月</b><button data-vs="m" data-v="1" aria-label="下個月">›</button></div>${OPT.branch.map((B,b)=>`<h4>${esc(B)}</h4>${vsRows(b,vsM).map(([n,a])=>{const ok=vsOk(b,vsM).includes(n);return`<div class="vsr"><span>${esc(n)}</span><b>${a?cF(a):'—'}</b><button data-vs="ok" data-b="${b}" data-n="${esc(n)}" aria-pressed="${ok}"${a?'':' disabled'}>${ok?'✅ 總單對過':'還沒對'}</button></div>`}).join('')}`).join('')}<button class="go" data-vs="cp" style="width:100%;margin-top:14px">複製這張總表</button><pre class="vst">${esc(vsTxt(vsM))}</pre>`}
 document.addEventListener('click',async e=>{const t=e.target.closest('[data-vs]');if(!t)return;e.preventDefault();const k=t.dataset.vs;
  if(k==='open'){const P=$('vsp');P.hidden=!P.hidden;t.setAttribute('aria-expanded',!P.hidden);if(!P.hidden)vsUI();return}
  if(k==='m'){const d=new Date(vsM+'-01T00:00');d.setMonth(d.getMonth()+ +t.dataset.v);vsM=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');return vsUI()}
@@ -237,7 +237,7 @@ clsUI();
 document.head.insertAdjacentHTML('beforeend','<style>:root,:root[data-theme=light],:root[data-theme=dark]{--bg:#fbf8f1!important;--ink:#2a1d14!important;--mute:#6b5a48!important;--strip:#fff1cc!important;--line:#e2cf9f!important;--red:#3b2a1c!important;--fill:#3b2a1c!important;--card:#fffdf8!important;--edge:#eadcb8!important}header{background:#ffc93c!important;color:#2a1d14!important}header p{color:#5a4632!important}header .in{position:relative}header nav button{background:#ecb32a!important;color:#2a1d14!important}header nav button[aria-pressed=true]{background:var(--bg)!important;color:var(--red)!important}</style>');
 
 // 有新版就自動換新版：只在重新打開帳本時換，不會打斷正在填的結帳
-(function(){const B='1798776784';const chk=async()=>{try{const t=(await (await fetch('/ver.txt?'+Date.now(),{cache:'no-store'})).text()).trim();if(/^\d+$/.test(t)&&t!==B)location.reload()}catch{}};document.addEventListener('visibilitychange',()=>{if(!document.hidden)chk()});setTimeout(chk,3000)})();
+(function(){const B='1798777899';const chk=async()=>{try{const t=(await (await fetch('/ver.txt?'+Date.now(),{cache:'no-store'})).text()).trim();if(/^\d+$/.test(t)&&t!==B)location.reload()}catch{}};document.addEventListener('visibilitychange',()=>{if(!document.hidden)chk()});setTimeout(chk,3000)})();
 
 }
 </script></body></html>

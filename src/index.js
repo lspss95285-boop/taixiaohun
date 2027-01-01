@@ -62,6 +62,7 @@ function dsBuild(L, out, DR, IC) {
   }
   return { l };
 }
+const TOGO_IC = ['優格', '純綠開心果'], TOGO_NO = /粉紅甜心|熱烏龍|雷蒙蘇打|蝶豆花|檸檬紅茶/; // 外帶套餐不能選的飲料
 // 候位頁顯示用
 const ICUP = { 純綠開心果: 30 };
 // 套餐內容照 涼拌、主食、炸烤、魚、湯、飲料、冰淇淋 排
@@ -368,7 +369,8 @@ export class Store {
           if (!food.has(nm)) return err(`「${one(nm, 30)}」剛剛售完了，請換一樣`, 409);
           adds.push({ name: nm, price: String(food.get(nm)), qty, sp: '' });
         }
-        const sr = dsBuild(B.sets, true); if (sr.e) return err(sr.e, 409); sets.push(...sr.l);
+        // 外帶的套餐也附飲料（看今天有開的）、冰淇淋（外帶固定優格、開心果）
+        const sr = M === '外帶' ? dsBuild(B.sets, true, new Set(this.dsPick(b)[0].filter(n => !TOGO_NO.test(n))), new Set(TOGO_IC)) : dsBuild(B.sets, true); if (sr.e) return err(sr.e, 409); sets.push(...sr.l);
         if (!adds.length && !want && !sets.length) return err('還沒點餐'); if (M === '外送' && !addr) return err('請填外送地址'); if (!ute) return err('請選要不要餐具');
       }
       if (!this.limit('book:' + ip, 10, 3600)) return err('送出太多次了，請稍後再試，或用 LINE 跟店家訂位', 429);

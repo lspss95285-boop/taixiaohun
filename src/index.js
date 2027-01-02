@@ -199,7 +199,7 @@ export class Store {
       this.sql.exec("INSERT INTO kv(k,v) VALUES('fix1229','1')");
     }
     this.sql.exec("DELETE FROM kv WHERE k='users'"); // 不用員工各自的密碼了
-    // 每天 21:30 把還沒按離開的內用客人都記成已離開
+    // 每天 21:30 把還沒按離開的內用客人都記成已離開（時間記 21:00）；過了 21:30 有人開頁面也會補做
     try { this.ctx.storage.getAlarm?.().then(a => { if (!a) this.ctx.storage.setAlarm(next2130()); }).catch(() => {}); } catch {}
     this.P = {}; // 出單機最後一次來報到的時間和狀態
   }
@@ -216,8 +216,8 @@ export class Store {
     try { this.closeAll(); } finally { await this.ctx.storage.setAlarm(next2130()); }
   }
   closeAll() {
-    const t = now().day;
-    for (const o of this.col('orders')) if (o.seat && !o.left && !o.cancel && o.date && o.date <= t) this.put('orders/' + o.id, { ...o, left: '21:30' });
+    const n = now(), t = n.day; if (n.min < 1290 && this.closed === t) return; this.closed = n.min >= 1290 ? t : '';
+    for (const o of this.col('orders')) if (o.seat && !o.left && !o.cancel && o.date && (o.date < t || o.date === t && n.min >= 1290)) this.put('orders/' + o.id, { ...o, left: '21:00' });
   }
   col(c) { return this.all('SELECT path,data FROM docs WHERE path>=? AND path<?', c + '/', c + '0').map(r => ({ ...JSON.parse(r.data), id: r.path.slice(c.length + 1) })); }
   put(p, d) {
@@ -342,7 +342,7 @@ export class Store {
     const t = n0(); L.forEach((x, i) => this.sql.exec("INSERT INTO prn(id,p,at,t,png,n,err) VALUES(?,?,?,?,?,0,'')", t.toString(36) + i + rnd(4).replace(/[-_]/g, 'x'), x.p, t, one(x.t, 60), x.png));
     return J({ ok: 1 });
   }
-  async fetch(q) { try { return await this.route(q); } catch (e) { console.error(e); return err('系統忙碌中，請再試一次', 500); } }
+  async fetch(q) { try { if (now().min >= 1290 && this.closed !== now().day) this.closeAll(); return await this.route(q); } catch (e) { console.error(e); return err('系統忙碌中，請再試一次', 500); } }
   async route(q) {
     const u = new URL(q.url), p = u.pathname.slice(5), ip = q.headers.get('cf-connecting-ip') || 'local', post = q.method === 'POST';
     if (p.startsWith('cp/')) return this.cloud(q, u, p.slice(3));

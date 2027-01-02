@@ -63,6 +63,8 @@ function dsBuild(L, out, DR, IC, full) { // full：外帶外送要把飲料、�
   }
   return { l };
 }
+// 下一個台灣時間 21:30（UTC 13:30）
+const next2130 = () => { const n = Date.now(), d = new Date(n); d.setUTCHours(13, 30, 0, 0); if (d.getTime() <= n + 1000) d.setUTCDate(d.getUTCDate() + 1); return d.getTime(); };
 const TOGO_IC = ['優格', '純綠開心果'], TOGO_NO = /粉紅甜心|熱烏龍|雷蒙蘇打|蝶豆花|檸檬紅茶/; // 外帶套餐不能選的飲料
 // 候位頁顯示用
 const ICUP = { 純綠開心果: 30 };
@@ -197,6 +199,8 @@ export class Store {
       this.sql.exec("INSERT INTO kv(k,v) VALUES('fix1229','1')");
     }
     this.sql.exec("DELETE FROM kv WHERE k='users'"); // 不用員工各自的密碼了
+    // 每天 21:30 把還沒按離開的內用客人都記成已離開
+    try { this.ctx.storage.getAlarm?.().then(a => { if (!a) this.ctx.storage.setAlarm(next2130()); }).catch(() => {}); } catch {}
     this.P = {}; // 出單機最後一次來報到的時間和狀態
   }
   all(q, ...a) { return this.sql.exec(q, ...a).toArray(); }
@@ -207,6 +211,13 @@ export class Store {
     for (const e of this.col('menu')) if (e.cat === '飲料' && f.has(String(e.name)) && !/啤酒/.test(e.name) && !DR.includes(String(e.name))) DR.push(String(e.name));
     const L = this.get('take/ice' + b)?.list || [];
     return [DR, L.map(String).map(n => [n, ICUP[n] || 0])];
+  }
+  async alarm() {
+    try { this.closeAll(); } finally { await this.ctx.storage.setAlarm(next2130()); }
+  }
+  closeAll() {
+    const t = now().day;
+    for (const o of this.col('orders')) if (o.seat && !o.left && !o.cancel && o.date && o.date <= t) this.put('orders/' + o.id, { ...o, left: '21:30' });
   }
   col(c) { return this.all('SELECT path,data FROM docs WHERE path>=? AND path<?', c + '/', c + '0').map(r => ({ ...JSON.parse(r.data), id: r.path.slice(c.length + 1) })); }
   put(p, d) {
